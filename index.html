@@ -86,7 +86,7 @@ const PLANETS = [
   {name:'The furnace', sky:['#070406', '#2a0b0d', '#8a2410', '#ff8a2e'], fog:'#7a2814', stars:.3, cloud:'#5a221a', sun:[1500, 560, 26, '#ffdca0'], bodies:[{x:480, y:200, r:135, a:'#a0503a', b:'#3a1a1e', lava:1}, {x:860, y:110, r:28, a:'#b59a90', b:'#5a4848'}],
    far:['#6a2c20', '#1c0c10'], mid:['#4a221c', '#12080a'], near:['#40201a', '#0a0506'], strata:.08, peak:1.05, lava:1, grow:'basalt', leaf:['#5c4640', '#1c1214', '#ff7a1e'], main:'#7fd6ff', light:'#a9b0b9', dark:'#333b47', accent:'#e6f8ff', glass:'#8fe4ff', rock:'#4a2a24', air:{n:90, c:'#ff9a3c', vx:-150, vy:-70, r:1.7, glow:1}},
   {name:'Drowned ruins', sky:['#060b12', '#1a2c3c', '#46687a', '#b9d0c4'], fog:'#6f8f98', stars:.1, cloud:'#8fa9b0', storm:1, sun:[1080, 420, 40, '#e8f2dc'], bodies:[{x:1080, y:230, r:210, a:'#8fa8a8', b:'#3c5464'}],
-   far:['#64828a', '#22384a'], mid:['#4a646c', '#152736'], near:['#3f5458', '#0b161e'], strata:.06, peak:.55, grow:'ruin', leaf:['#8b979a', '#33434c', '#ffcf6b'], main:'#a6ff3d', light:'#aab4ae', dark:'#38443f', accent:'#e4ff8a', glass:'#c8ffb0', rock:'#4c5c5c', air:{n:120, c:'#d5e6ee', vx:-330, vy:820, r:1, rain:1}}
+   far:['#64828a', '#22384a'], mid:['#4a646c', '#152736'], near:['#3f5458', '#0b161e'], strata:.06, peak:.55, grow:'ruin', leaf:['#8b979a', '#33434c', '#ffcf6b'], main:'#a6ff3d', light:'#aab4ae', dark:'#38443f', accent:'#e4ff8a', glass:'#c8ffb0', rock:'#4c5c5c', air:{n:40, c:'#d5e6ee', vx:-90, vy:22, r:1.4}}
 ];
 const planetIndex = level => (level - 1) % PLANETS.length, planetOf = level => PLANETS[planetIndex(level)];
 let T = PLANETS[0], TI = 0;
@@ -158,6 +158,10 @@ const sfx = {
   hurt: play(() => { hiss(.5, .55, 1800, 90, {dirty:true}); osc('sawtooth', 190, 38, .55, .3, {cut:1400, cutTo:120}); osc('square', 620, 590, .09, .06, {at:.12}); osc('square', 620, 590, .09, .06, {at:.28}); }),
   beam: play(() => { [0, 9, -11].forEach(d => osc('sawtooth', 98, 82, .85, .13, {detune:d, attack:.02, cut:4200, cutTo:500, q:5})); hiss(.8, .2, 5200, 900, {type:'bandpass', q:1.5, attack:.02}); osc('sine', 60, 34, .9, .45); }),
   thunder: play(x => { hiss(1.5, .8, 5200, 60, {dirty:true, pan:side(x)}); hiss(.08, .6, 9000, 2500, {type:'highpass', pan:side(x)}); osc('sine', 80, 24, 1.3, .7); }),
+  clank: play(x => { if (ac.currentTime - lastHit < .05) return; lastHit = ac.currentTime; const f = rnd(620, 760); osc('triangle', f, f * .98, .16, .16, {pan:side(x)}); osc('square', f * 2.76, f * 2.7, .06, .05, {pan:side(x)}); }),
+  sky: play((x, near) => { const at = (1 - near) * 1.7 + .05, pan = side(x); if (near > .55) { hiss(.09, .5 * near, 9000, 2600, {type:'highpass', at, pan}); hiss(.5, .5 * near, 3600, 240, {at:at + .03, dirty:true, pan}); } hiss(3.4, .28 + near * .4, 420 + near * 900, 45, {at:at + .06, dirty:true, attack:.08, pan:pan * .5}); for (let i = 0; i < 5; i++) hiss(rnd(.5, 1.1), .12 + near * .2, 260, 50, {at:at + .5 + i * rnd(.25, .5), dirty:true, attack:.1}); osc('sine', 54, 26, 2.6, .25 + near * .4, {at, attack:.05}); }),
+  zap: play(x => { osc('sawtooth', 2600, 90, .32, .3, {pan:side(x), cut:7000, cutTo:300, q:3}); hiss(.12, .35, 8000, 1500, {type:'highpass', pan:side(x)}); }),
+  rip: play(x => { hiss(.9, .5, 1400, 260, {type:'bandpass', q:5, dirty:true, pan:side(x)}); osc('sawtooth', 210, 58, .9, .2, {cut:1800, cutTo:200, q:7, pan:side(x)}); }),
   boss: play(() => [0, .75].forEach(at => { osc('sawtooth', 73, 69, .7, .28, {at, attack:.05, cut:900, cutTo:180, q:6}); osc('sawtooth', 77.5, 73, .7, .22, {at, attack:.05, cut:900, cutTo:180, q:6}); osc('sine', 41, 36, .8, .45, {at, attack:.03}); })),
   clear: play(() => [0, 3, 7, 10, 14].forEach((n, i) => osc('sawtooth', 110 * 2 ** (n / 12), 110 * 2 ** (n / 12), 2.4, .075, {at:i * .09, attack:.12, cut:400 + i * 350, cutTo:200, q:2}))),
   over: play(() => [0, -2, -5, -9].forEach((n, i) => { const f = 220 * 2 ** (n / 12); osc('sawtooth', f, f * .985, 1.3, .1, {at:i * .38, attack:.05, cut:1600, cutTo:200, q:3}); osc('sine', f / 2, f / 2, 1.3, .16, {at:i * .38, attack:.05}); }))
@@ -380,24 +384,48 @@ const pace = () => 1 + Math.min(G.level - 1, 9) * .08;
 
 /* ---------- enemies ---------- */
 const KIND = {
-  skiff:{r:19, hp:2, pts:100}, dart:{r:16, hp:1, pts:150}, gunship:{r:28, hp:7, pts:400}, turret:{r:21, hp:4, pts:200},
-  rock:{r:34, hp:5, pts:120}, pebble:{r:16, hp:1, pts:60}, pod:{r:18, hp:6, pts:200}, spore:{r:15, hp:2, pts:80}, boss:{r:60, hp:1, pts:5000}
+  skiff:{r:13, hp:2, pts:100}, dart:{r:11, hp:1, pts:150}, gunship:{r:18, hp:7, pts:400}, turret:{r:16, hp:5, pts:250},
+  rock:{r:34, hp:5, pts:120}, pebble:{r:16, hp:1, pts:60}, mine:{r:10, hp:2, pts:80},
+  swarm:{r:8, hp:1, pts:50}, spinner:{r:20, hp:4, pts:180}, sphere:{r:15, hp:4, pts:160}, ram:{r:16, hp:6, pts:250},
+  needle:{r:13, hp:6, pts:350, mid:1}, spire:{r:17, hp:9, pts:400, mid:1}, relay:{r:18, hp:7, pts:380, mid:1}, ring:{r:28, hp:18, pts:700, mid:1}, hauler:{r:18, hp:22, pts:800, mid:1}, truck:{r:18, hp:5, pts:250}, boss:{r:60, hp:1, pts:5000}
 };
 function add(type, x, y, o = {}){
   const k = KIND[type], hp = k.hp + (k.hp > 1 ? Math.floor((G.level - 1) / 2) : 0);
   const f = {type, x, y, y0:y, r:k.r, hp, t:0, cool:rnd(.6, 2.2), hit:0, spin:rnd(-1.5, 1.5), a:rnd(0, TAU), vx:0, vy:0, ...o};
   f.max = f.hp; G.foes.push(f); return f;
 }
-const later = (t, type, y, o) => G.queue.push({t, type, y, o});
-const WAVES = [
-  () => { for (let i = 0; i < 8; i++) later(i * .32, 'skiff', 230, {amp:130, ph:0}); later(1.5, 'turret', 0); later(3.4, 'turret', 0); },
-  () => { for (let i = 0; i < 5; i++) { later(i * .4, 'skiff', 120, {amp:40, ph:0}); later(i * .4 + 1.6, 'skiff', 340, {amp:40, ph:Math.PI}); } },
-  () => { for (let i = 0; i < 8; i++) later(i * .5, 'dart', rnd(60, 420)); later(1, 'turret', 0); later(2, 'turret', 0); },
-  () => { for (let i = 0; i < 7; i++) later(i * .7, 'rock', -30, {fall:1}); },
-  () => { later(0, 'gunship', 150, {hold:190}); later(.6, 'gunship', 330, {hold:270}); for (let i = 0; i < 5; i++) later(1.6 + i * .4, 'skiff', 240, {amp:60, ph:0}); },
-  () => { for (let i = 0; i < 5; i++) later(i * .8, 'turret', 0); for (let i = 0; i < 6; i++) later(.8 + i * .55, 'dart', rnd(60, 300)); },
-  () => { later(0, 'gunship', 240, {hold:220}); for (let i = 0; i < 6; i++) later(.8 + i * .45, 'skiff', i % 2 ? 110 : 370, {amp:30, ph:i}); for (let i = 0; i < 3; i++) later(2 + i, 'rock', -30, {fall:1}); }
+/* Which ships defend which planet: two light classes, two medium, one heavy, two on the ground. */
+const FLEETS = [
+  {l1:'skiff', l2:'swarm', m1:'gunship', m2:'needle', h:'hauler', g1:'turret', g2:'turret'},
+  {l1:'swarm', l2:'sphere', m1:'needle', m2:'spire', h:'ring', g1:'truck', g2:'turret'},
+  {l1:'spinner', l2:'skiff', m1:'relay', m2:'gunship', h:'hauler', g1:'turret', g2:'truck'},
+  {l1:'sphere', l2:'spinner', m1:'spire', m2:'relay', h:'ring', g1:'truck', g2:'truck'},
+  {l1:'skiff', l2:'ram', m1:'gunship', m2:'spire', h:'hauler', g1:'turret', g2:'truck'},
+  {l1:'swarm', l2:'spinner', m1:'needle', m2:'relay', h:'ring', g1:'truck', g2:'turret'}
 ];
+const later = (t, role, y, o) => { const type = FLEETS[TI][role] || role; G.queue.push({t, type, y, o:{amp:30, ph:0, hold:210, ...o}}); if (type === 'swarm' && o && o.amp !== undefined) for (let i = 1; i < 3; i++) G.queue.push({t:t + i * .11, type, y:y + (i % 2 ? 26 : -26), o:{hold:210, ph:0, ...o}}); };      // drones come three for one
+const WAVES = [
+  () => { for (let i = 0; i < 7; i++) later(i * .42, 'l1', 220, {amp:120, ph:0}); later(1.5, 'g1', 0); later(3.4, 'g2', 0); },
+  () => { for (let i = 0; i < 5; i++) { later(i * .5, 'l2', 120, {amp:40, ph:0}); later(i * .5 + 1.8, 'l1', 340, {amp:40, ph:Math.PI}); } },
+  () => { later(0, 'm1', 160, {hold:180}); later(.8, 'm1', 330, {hold:270}); for (let i = 0; i < 5; i++) later(1.6 + i * .5, 'l2', 240, {amp:70, ph:0}); },
+  () => { for (let i = 0; i < 4; i++) later(i * .9, 'rock', -30, {fall:1}); for (let i = 0; i < 3; i++) later(1 + i * 1.1, 'ram', rnd(80, 380)); },
+  () => { later(0, 'h', 210); for (let i = 0; i < 4; i++) later(2 + i * .7, 'l1', i % 2 ? 100 : 350, {amp:30, ph:i}); },
+  () => { for (let i = 0; i < 4; i++) later(i * 1.1, i % 2 ? 'g2' : 'g1', 0); for (let i = 0; i < 6; i++) later(.8 + i * .55, 'dart', rnd(60, 300)); later(2, 'm2', 150, {hold:190}); },
+  () => { later(0, 'm2', 140, {hold:170}); later(.6, 'm2', 330, {hold:240}); later(1.6, 'm1', 235, {hold:330}); for (let i = 0; i < 5; i++) later(2.4 + i * .45, 'l2', 235, {amp:140, ph:i}); }
+];
+const parked = (f, dt, stay, p) => { if (f.t > stay) f.x += (f.t - stay) * 160 * dt; else f.x += (W - f.hold - f.x) * Math.min(1, 1.6 * dt); if (f.t > stay && f.x > W + 90) f.gone = true; };
+const CLASS = {
+  swarm(f, dt, p){ f.x -= 235 * p * dt; f.y = clamp(f.y0 + Math.sin(f.t * 3 + f.ph) * f.amp, 26, groundY(f.x) - 24); f.lean = Math.cos(f.t * 3 + f.ph) * -.3; if (f.cool < 0 && f.x > W * .5 && f.x < W) { f.cool = 9; if (Math.random() < .35) bolt(f.x - 9, f.y, aim(f), 210, 5); } },
+  spinner(f, dt, p){ f.x -= 125 * p * dt; f.y = clamp(f.y0 + Math.sin(f.t * 1.5 + f.ph) * f.amp, 46, groundY(f.x) - 46); f.a += 2.6 * dt; if (f.cool < 0 && f.x < W && f.x > W * .3) { f.cool = 1.5 / p; for (let i = 0; i < 3; i++) { const a = f.a + i * TAU / 3; bolt(f.x + Math.cos(a) * 21, f.y + Math.sin(a) * 21, a, 170); } } },
+  sphere(f, dt, p){ f.x -= (120 + Math.cos(f.t * 2.4 + f.ph) * 110) * p * dt; f.y = clamp(f.y0 + Math.sin(f.t * 2.4 + f.ph) * (f.amp + 30), 40, groundY(f.x) - 40); if (f.cool < 0 && f.x < W && f.x > W * .3) { f.cool = rnd(1.8, 2.6) / p; const a = aim(f); for (const d of [-.13, .13]) bolt(f.x - 23, f.y, a + d, 215); } },
+  ram(f, dt, p){ if (f.t < 1.15) { f.x += (W - 70 - f.x) * Math.min(1, 5 * dt); f.y += clamp(target(f).y - f.y, -120 * dt, 120 * dt); f.jolt = Math.sin(f.t * 80) * 1.5; } else { f.jolt = 0; f.vx = Math.min(1000, (f.vx || 160) + 1700 * dt); f.x -= f.vx * dt; if (Math.random() < .7) bit('trail', f.x + 32, f.y + rnd(-7, 7), .4, {vx:80, r:8}); } f.y = Math.min(f.y, groundY(f.x) - 34); },
+  needle(f, dt, p){ parked(f, dt, 13, p); const s = target(f); if (f.aim > 0) { f.aim -= dt; if (f.aim <= 0) { f.aim = 0; f.cool = 1.9 / p; f.kick = 1; for (let i = 0; i < 6; i++) bolt(f.x - 48 + i * 14, f.y, Math.PI, 640 / p, 5); bit('flash', f.x - 48, f.y, .14, {r:30}); sfx.zap(f.x); } } else { f.y += clamp(s.y - f.y, -105 * dt, 105 * dt); f.y = clamp(f.y, 40, groundY(f.x) - 40); if (f.cool < 0 && f.x < W - f.hold + 60 && f.t < 12) f.aim = .75; } },
+  spire(f, dt, p){ parked(f, dt, 15, p); f.y = clamp(f.y0 + Math.sin(f.t * .7) * 70, 84, groundY(f.x) - 90); if (f.cool < 0 && f.x < W - 40) { f.n = (f.n || 0) + 1; const k = f.n % 6; if (k) { f.cool = .13; const i = f.n % 12 < 6 ? k - 1 : 5 - k; bolt(f.x - 22, f.y - 25.5 + i * 13, Math.PI, 250); } else f.cool = 1.5 / p; } },
+  relay(f, dt, p){ parked(f, dt, 15, p); f.y = clamp(f.y0 + Math.sin(f.t * .9) * 60, 50, groundY(f.x) - 60); if (f.cool < 0 && f.x < W - 40) { f.cool = 2.1 / p; const a = aim(f); for (let i = -3; i < 4; i++) bolt(f.x - 28, f.y, a + i * .13, 165 + Math.abs(i) * 7, 6); } },
+  ring(f, dt, p){ f.x -= 78 * dt; f.y = clamp(f.y0 + Math.sin(f.t * .8) * 60, 60, groundY(f.x) - 60); f.a += .9 * dt; if (f.cool < 0 && f.x < W && f.x > W * .15) { f.cool = 1.9 / p; for (let i = 0; i < 12; i++) bolt(f.x, f.y, f.a + i * TAU / 12, 160); } },
+  hauler(f, dt, p){ f.x -= 66 * dt; f.y = clamp(f.y0 + Math.sin(f.t * .5) * 45, 60, groundY(f.x) - 60); f.parts = [{x:f.x - 34, y:f.y, r:14}, {x:f.x + 32, y:f.y, r:17}]; if (f.cool < 0 && f.x < W && f.x > W * .2) { f.cool = 2.6 / p; if (G.foes.length < 12) add('mine', f.x - 14, f.y + 22, {vx:-60, vy:70}); const a = aim(f); for (const d of [-.1, .1]) bolt(f.x - 47, f.y, a + d, 200); } },
+  truck(f, dt, p){ f.x -= (G.speed + 10) * dt; f.y = groundY(f.x) - 12; f.lean = Math.atan2(groundY(f.x + 24) - groundY(f.x - 24), 48); if (f.cool < 0 && f.x < W - 60 && f.x > W * .25) { f.cool = 2.4 / p; const d = add('dart', f.x - 12, f.y - 23, {a:-2.4}); d.t = .45; bit('flash', f.x - 12, f.y - 23, .14, {r:24}); for (let i = 0; i < 3; i++) bit('trail', f.x + 17, f.y - 6, .7, {vx:rnd(20, 90), vy:rnd(-20, 20), r:9}); } }
+};
 const BOSS_WAVE = 8;
 function nextWave(){
   G.wave++;
@@ -405,7 +433,7 @@ function nextWave(){
   if (G.wave > BOSS_WAVE) { G.warp = .001; return; }                       // leave the planet
   WAVES[(G.wave - 1 + (G.level - 1) * 3) % WAVES.length]();
   const extra = Math.min(G.level, 6) - 1 + (G.two ? 3 : 0);
-  for (let i = 0; i < extra; i++) later(1 + i * .8, ['dart', 'skiff', 'turret'][i % 3], rnd(70, 380), {amp:30, ph:i});
+  for (let i = 0; i < extra; i++) later(1 + i * .8, ['l1', 'dart', 'g2'][i % 3], rnd(70, 380), {amp:30, ph:i});
 }
 function arrive(){                                                          // halfway through the flash: the next planet
   G.level++; G.wave = 0; setPlanet(G.level); prepare(planetIndex(G.level + 1)); say(T.name, 'Planet ' + G.level); G.drops = []; G.speed = 190; G.gap = 1.6;
@@ -418,9 +446,10 @@ const touches = (f, x, y, pad, k = 1) => Math.hypot(x - f.x, y - f.y) < f.r * k 
 
 function moveFoe(f, dt){
   const p = pace(); f.t += dt; f.hit -= dt; f.cool -= dt;
-  if (f.type === 'skiff') {
+  if (CLASS[f.type]) CLASS[f.type](f, dt, p);
+  else if (f.type === 'skiff') {
     f.x -= 175 * p * dt; f.y = clamp(f.y0 + Math.sin(f.t * 2.1 + f.ph) * f.amp, 26, groundY(f.x) - 30); f.lean = Math.cos(f.t * 2.1 + f.ph) * -.22;
-    if (f.cool < 0 && f.x > W * .35) { f.cool = rnd(2, 3.8) / p; if (f.x < W) bolt(f.x - 22, f.y, aim(f), 200); }
+    if (f.cool < 0 && f.x > W * .35) { f.cool = rnd(2, 3.8) / p; if (f.x < W) bolt(f.x - 14, f.y, aim(f), 200); }
   } else if (f.type === 'dart') {
     if (f.t < .8) { f.x -= 150 * dt; f.a = aim(f); }
     else { if (!f.vx) { f.vx = Math.min(-240, Math.cos(f.a) * 430 * p); f.vy = clamp(Math.sin(f.a) * 430 * p, -190, 190); f.a = Math.atan2(f.vy, f.vx); } f.x += f.vx * dt; f.y += f.vy * dt; }
@@ -428,102 +457,103 @@ function moveFoe(f, dt){
   } else if (f.type === 'gunship') {
     if (f.t > 13) f.x -= 230 * dt; else f.x += (W - f.hold - f.x) * Math.min(1, 1.7 * dt);
     f.y = clamp(f.y0 + Math.sin(f.t * 1.2) * 90, 50, groundY(f.x) - 60);
-    if (f.cool < 0 && f.x < W - 20) { f.cool = 1.7 / p; const a = aim(f); for (const d of [-.2, 0, .2]) bolt(f.x - 30, f.y + 14, a + d); }
+    if (f.cool < 0 && f.x < W - 20) { f.cool = 1.7 / p; const a = aim(f); for (const d of [-.2, 0, .2]) bolt(f.x - 20, f.y + 9, a + d); }
   } else if (f.type === 'turret') {
-    f.x -= G.speed * dt; f.y = groundY(f.x) - 11; const want = clamp(aim(f), -Math.PI, 0); f.a = f.t < .1 ? want : f.a + (want - f.a) * Math.min(1, 4 * dt);
-    if (f.cool < 0 && f.x < W - 10 && f.x > W * .12) { f.cool = rnd(1.5, 2.3) / p; bolt(f.x + Math.cos(f.a) * 30, f.y - 12 + Math.sin(f.a) * 30, f.a, 200); }
-  } else if (f.type === 'pod') { const o = f.owner, a = o.orbit + f.slot * TAU / 6; f.x = o.x + Math.cos(a) * 122; f.y = o.y + Math.sin(a) * 122; f.a = a; }
-  else if (f.type === 'spore') { const a = aim(f), k = Math.min(1, 1.6 * dt); f.vx += (Math.cos(a) * 130 * p - f.vx) * k; f.vy += (Math.sin(a) * 130 * p - f.vy) * k; f.x += f.vx * dt; f.y = Math.min(f.y + f.vy * dt, groundY(f.x) - 14); if (f.t > 9) damage(f, 99, true); }
+    f.x -= (G.speed + 22) * dt; f.y = groundY(f.x) - 11; f.lean = Math.atan2(groundY(f.x + 24) - groundY(f.x - 24), 48); const want = clamp(aim(f), -Math.PI, 0); f.a = f.t < .1 ? want : f.a + (want - f.a) * Math.min(1, 4 * dt);
+    if (f.cool < 0 && f.x < W - 10 && f.x > W * .12) { f.cool = rnd(1.5, 2.3) / p; bolt(f.x - 3 + Math.cos(f.a) * 31, f.y - 9 + Math.sin(f.a) * 31, f.a, 210); f.kick = 1; bit('flash', f.x - 3 + Math.cos(f.a) * 33, f.y - 9 + Math.sin(f.a) * 33, .1, {r:16}); }
+  }
+  else if (f.type === 'mine') { const a = aim(f), k = Math.min(1, 1.6 * dt); f.vx += (Math.cos(a) * 130 * p - f.vx) * k; f.vy += (Math.sin(a) * 130 * p - f.vy) * k; f.x += f.vx * dt; f.y = Math.min(f.y + f.vy * dt, groundY(f.x) - 14); if (f.t > 9) damage(f, 99, true); }
   else if (f.type === 'boss') moveBoss(f, dt, p);
   else {                                                                    // falling rock: shatters on the ground
     if (f.fall) { f.fall = 0; f.x = rnd(W * .55, W + 220); f.vx = rnd(-230, -150) * p; f.vy = rnd(70, 120) * p; }
     f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.spin * dt; if (f.y > groundY(f.x) - f.r * .6) damage(f, 99, true);
   }
-  if (f.type !== 'boss' && f.type !== 'pod' && f.x < -70) f.gone = true;
-  for (const s of alive()) if (s.safe <= 0 && touches(f, s.x, s.y, 9, .82)) { hurtShip(s); if (f.type !== 'boss') damage(f, 99); }
+  if (f.type !== 'boss' && f.x < -100) f.gone = true;
+  if (f.type === 'boss') return;
+  for (const s of alive()) if (s.safe <= 0 && touches(f, s.x, s.y, 7, .85)) { hurtShip(s); damage(f, 10); }
 }
 
-/* ---------- guardians: one per planet, each with its own body, flight and attacks ---------- */
+/* ---------- guardians ----------
+   Each one is an assembly. "frame" is structure that cannot be hurt; "parts" carry the weapons.
+   Parts have a stage: only the lowest stage still standing takes damage, everything behind it is
+   armoured, and the core opens last. Only the parts of the current stage fire. */
 const LEFT = Math.PI;
-const fan = (f, x, y, n, spread, v, r = 7) => { const a = Math.atan2(target(f).y - f.y - y, target(f).x - f.x - x); for (let i = 0; i < n; i++) bolt(f.x + x, f.y + y, a + (i - (n - 1) / 2) * spread, v, r); };
-const ringOf = (f, n, v, r = 7, x = 0, y = 0) => { const o = rnd(0, 1); for (let i = 0; i < n; i++) bolt(f.x + x, f.y + y, (i + o) / n * TAU, v, r); };
+const muzzle = (x, y) => { bit('flash', x, y, .1, {r:26}); };
+const BIG = 4;
+const GUNS = {
+  cannon(f, q, p){ q.cool = 1.55 / p; q.kick = 1; const x = q.x - 62 * q.k, y = q.y, a = Math.atan2(target(q).y - y, target(q).x - x); for (const v of [195, 240, 285]) bolt(x, y, a, v, 7); muzzle(x, y); },
+  spread(f, q, p){ q.cool = 1.7 / p; q.kick = 1; const x = q.x - 60 * q.k, a = Math.atan2(target(q).y - q.y, target(q).x - x); for (let i = -2; i < 3; i++) bolt(x, q.y, a + i * .16, 215, 7); muzzle(x, q.y); },
+  silo(f, q, p){ q.cool = 3 / p; for (let i = 0; i < 3; i++) if (G.foes.length < 9) { const d = add('dart', q.x - 22 + i * 22, q.y - 14, {}); d.t = .25; } muzzle(q.x, q.y - 18); },
+  wall(f, q, p){ q.cool = 2.2 / p; const n = 13, hole = Math.floor(rnd(2, n - 4)); for (let i = 0; i < n; i++) if (i < hole || i > hole + 1) bolt(q.x - 44 * q.k, q.y, LEFT + (i / (n - 1) - .5) * 1.5, 180); },
+  spray(f, q, p){ q.n++; q.cool = q.n % 24 ? .1 : 1.3 / p; bolt(q.x - 48 * q.k, q.y, LEFT + Math.sin(q.n * .21 + q.oy) * .62, 215); },
+  mine(f, q, p){ q.cool = 3.4 / p; if (G.foes.length < 8) add('mine', q.x - 40 * q.k, q.y, {vx:-90, vy:0}); GUNS.spread(f, q, p); q.cool = 2.2 / p; },
+  beam(f, q, p){ q.cool = 5.4 / p; f.beams.push({q, a:Math.atan2(target(q).y - q.y, target(q).x - q.x), t:0}); },
+  strike(f, q, p){ q.cool = 3.6 / p; const x = target(q).x; for (let i = 0; i < 2; i++) f.strikes.push({x:clamp(x + (i ? rnd(110, 190) * (Math.random() < .5 ? -1 : 1) : rnd(-15, 15)), 40, W - 330), t:0, seed:rnd(0, 99)}); },
+  saw(f, q, p){ q.cool = 3.3 / p; q.go = .001; q.aim = clamp(target(q).y - q.y, -130, 130); q.far = clamp(q.x - target(q).x + 40, 200, W * .62); },
+  car(f, q, p){ q.cool = .95 / p; const a = aim(q); for (const d of [-.1, .1]) bolt(q.x, q.y, a + d, 205); },
+  core(f, q, p){ q.n++; const k = q.n % 7; if (k === 0) { q.cool = 1.6 / p; f.def.last(f, q, p); } else if (k < 4) { q.cool = .62 / p; const o = rnd(0, 1), n = 16; for (let i = 0; i < n; i++) bolt(q.x, q.y, (i + o) / n * TAU, 170, 7); } else { q.cool = .4 / p; const a = aim(q); for (const d of [-.12, 0, .12]) bolt(q.x - 30 * q.k, q.y, a + d, 270, 7); } }
+};
+const part = (name, art, ox, oy, stage, hp, gun, o = {}) => ({name, art, ox, oy, stage, hp, gun, hw:34, hh:26, k:1, ...o});
+const core = (ox, oy, stage) => part('core', 'pCore', ox, oy, stage, 6, 'core', {hw:34, hh:34, core:true});
+const hover = (f, dt, y, span) => { if ((f.wait = (f.wait || 0) - dt) < 0) { f.wait = rnd(1.8, 2.8); f.ty = y + rnd(-1, 1) * span; } f.y += clamp((f.ty ?? y) - f.y, -55 * dt, 55 * dt); };       // moves in straight steps, stops, moves again
 const BOSSES = [
-  {name:'Canyon stinger', tip:'Mind the tail. It pulls back before it charges', art:'stinger', r:52, hp:1, home:230,
-    move(f, dt, p, rage){
-      f.mt += dt * (rage ? 1.15 : .8);
-      if (f.dash > 0) { f.dash += dt; const u = (f.dash - .6) / 1.7; if (u < 0) f.x += 60 * dt; else if (u < 1) f.x = f.x1 - Math.sin(u * Math.PI) * (W * .52); else { f.dash = 0; f.cool = .7; } }
-      else { f.x += (W - this.home + Math.sin(f.mt * .7) * 40 - f.x) * Math.min(1, 3 * dt); f.y += (270 + Math.sin(f.mt * 1.4) * 95 - f.y) * Math.min(1, 3 * dt); }
-      let x = f.x + 60, y = f.y - 22, a = -.55; const tail = [];
-      for (let i = 0; i < 9; i++) { x += Math.cos(a) * 21; y += Math.sin(a) * 21; tail.push({x, y, r:19 - i, a}); a -= .33 + Math.sin(f.t * 2.2) * .035; }
-      f.tail = tail; f.parts = [...tail, {x:f.x - 72, y:f.y + 10, r:28}, {x:f.x + 50, y:f.y, r:34}]; const tip = tail[8];
-      if (f.cool > 0 || f.dash) return; f.n++;
-      if (f.n % (rage ? 6 : 8) === 0) { f.dash = .001; f.x1 = f.x + 30; return; }
-      if (f.n % 3) { f.cool = (rage ? .42 : .6) / p; const b = Math.atan2(target(tip).y - tip.y, target(tip).x - tip.x); for (const v of [190, 235, 280]) bolt(tip.x - 14, tip.y, b, v, 7); }
-      else { f.cool = (rage ? .7 : .95) / p; fan(f, -96, 16, 5, .2, 215); }
-    }},
-  {name:'Frost carrier', tip:'It opens a gap in every wall of fire', art:'carrier', r:44, hp:1.15, home:240,
-    move(f, dt, p, rage){
-      f.mt += dt * .6; f.x = W - this.home + Math.sin(f.mt * .8) * 26; f.y = 225 + Math.sin(f.mt) * 105;
-      f.parts = [{x:f.x - 108, y:f.y + 6, r:22}, {x:f.x - 62, y:f.y + 4, r:32}, {x:f.x + 62, y:f.y + 2, r:36}, {x:f.x + 112, y:f.y + 4, r:24}, {x:f.x + 32, y:f.y - 44, r:20}];
-      if (f.cool > 0) return; f.n++; const k = f.n % 6;
-      if (k === 0) { f.cool = 1.3 / p; for (const d of [-1, 1]) add('dart', f.x + 10, f.y + d * 34); if (rage) add('skiff', f.x, f.y, {amp:60, ph:0}); }
-      else if (k % 2) { f.cool = (rage ? .95 : 1.3) / p; const n = 15, hole = Math.floor(rnd(2, n - 4)); for (let i = 0; i < n; i++) if (i < hole || i > hole + 1) bolt(f.x - 120, f.y + 8, LEFT + (i / (n - 1) - .5) * 1.7, 185); }
-      else { f.cool = .55 / p; for (let i = 0; i < 4; i++) bolt(f.x - 70 + i * 36, f.y + 26, LEFT - .12 - i * .1, 240); fan(f, 24, -56, 3, .14, 230); }
-    }},
-  {name:'Bloom medusa', tip:'Shoot the spores before they reach you', art:'medusa', r:62, hp:1, home:230,
-    move(f, dt, p, rage){
-      f.mt += dt * .75; f.x = W - this.home + Math.sin(f.mt * .6) * 60; f.y = 165 + Math.sin(f.mt * 1.3) * 70; f.pulse = Math.sin(f.t * 3);
-      f.arms = [-48, -24, 0, 24, 48].map((o, i) => Array.from({length:7}, (_, k) => ({x:f.x + o + Math.sin(f.t * 1.8 - k * .55 + i) * k * 5.5 + k * 3, y:f.y + 24 + k * 17, r:9 - k * .8, soft:k < 2})));
-      f.parts = f.arms.flat();
-      if (f.cool > 0) return; f.n++; const k = f.n % 9;
-      if (k === 0) { f.cool = 1 / p; for (const d of rage ? [-40, 0, 40] : [-30, 30]) if (G.foes.length < 8) add('spore', f.x + d, f.y + 20, {vx:-60, vy:d}); }
-      else if (k < 6) { f.cool = (rage ? .2 : .28) / p; const q = f.arms[k % 5][6]; bolt(q.x, q.y, Math.atan2(target(q).y - q.y, target(q).x - q.x), 200); }
-      else { f.cool = (rage ? .75 : 1) / p; ringOf(f, rage ? 20 : 15, 155); }
-    }},
-  {name:'The prism', tip:'Thin lines show where the light will burn', art:'prism', r:56, hp:1.05, home:260,
-    move(f, dt, p, rage){
-      f.mt += dt * .55; f.x = W - this.home + Math.sin(f.mt * 1.4) * 30; f.y = 225 + Math.sin(f.mt) * 90; f.orbit = (f.orbit || 0) + dt * (rage ? 1.5 : .9);
-      const left = G.foes.some(q => q.type === 'pod' && !q.dead); f.regrow = left ? 8 : (f.regrow ?? 0) - dt; if (f.regrow <= 0) { f.regrow = 8; for (let i = 0; i < 6; i++) add('pod', f.x, f.y, {owner:f, slot:i}); }
-      f.beams = (f.beams || []).filter(b => (b.t += dt) < 1.75);
-      for (const b of f.beams) if (b.t > 1) { if (!b.on) { b.on = true; sfx.beam(); } for (const s of alive()) { const dx = s.x - f.x, dy = s.y - f.y; if (dx * Math.cos(b.a) + dy * Math.sin(b.a) > 0 && Math.abs(dx * Math.sin(b.a) - dy * Math.cos(b.a)) < 18) hurtShip(s); } }
-      if (f.cool > 0) return; f.n++;
-      if (f.n % 4 === 0) { f.cool = 1.9 / p; const a = aim(f), n = rage ? 5 : 3; for (let i = 0; i < n; i++) f.beams.push({a:a + (i - (n - 1) / 2) * .3, t:0}); }
-      else { f.cool = (rage ? .7 : .95) / p; ringOf(f, rage ? 18 : 14, 165); }
-    }},
-  {name:'Magma wyrm', tip:'Hit it anywhere, stay out of its coils', art:'serpent', r:32, hp:1.35, own:true,
-    move(f, dt, p, rage){
-      f.mt += dt * (rage ? 1.05 : .75);
-      const late = Math.max(0, W * .75 - f.t * 330), at = m => ({x:W * .66 + Math.sin(m) * W * .27 + late, y:225 + Math.sin(m * 2.3) * 165});
-      const h = at(f.mt), n = at(f.mt + .03); f.x = h.x; f.y = h.y; f.a = Math.atan2(n.y - h.y, n.x - h.x);
-      f.parts = Array.from({length:12}, (_, i) => ({...at(f.mt - (i + 1) * .115), r:27 - i * 1.4}));
-      if (late > 0) { f.cool = .4; return; }
-      if (f.cool > 0) return; f.n++; const k = f.n % 17, q = f.parts[k];
-      if (q) { f.cool = .14 / p; bolt(q.x, q.y, Math.atan2(target(q).y - q.y, target(q).x - q.x), 190); }
-      else { f.cool = .32 / p; if (k === 14) fan(f, 0, 0, rage ? 7 : 5, .16, 230); }
-    }},
-  {name:'Drowned colossus', tip:'The sky lights up before the lightning falls', art:'colossus', r:66, hp:1.2, home:190,
-    move(f, dt, p, rage){
-      f.mt += dt * .7; f.x = W - this.home + Math.sin(f.mt * .7) * 18; f.y = 235 + Math.sin(f.mt) * 45;
-      const reach = f.punch > 0 ? Math.sin(Math.min(1, f.punch / 1.5) * Math.PI) : 0; if (f.punch > 0 && (f.punch += dt) > 1.5) f.punch = 0;
-      f.hands = [0, 1].map(i => { const go = f.side === i ? reach : 0; return {x:f.x - 110 - go * W * .45 + Math.sin(f.t * 1.5 + i * 2) * 10, y:(i ? 385 : 95) + Math.cos(f.t * 1.3 + i * 2) * 16 + go * ((f.ty ?? 235) - (i ? 385 : 95)), r:27}; });
-      f.parts = [...f.hands, {x:f.x, y:f.y + 50, r:44}, {x:f.x, y:f.y - 50, r:44}];
-      f.strikes = (f.strikes || []).filter(b => (b.t += dt) < 1.45);
-      for (const b of f.strikes) if (b.t > 1) { if (!b.on) { b.on = true; sfx.thunder(b.x); G.flash = Math.max(G.flash, .12); } for (const s of alive()) if (Math.abs(s.x - b.x) < 24) hurtShip(s); }
-      if (f.cool > 0) return; f.n++; const k = f.n % 6;
-      if (k === 0) { f.cool = 1.9 / p; const x = target(f).x, n = rage ? 4 : 3; for (let i = 0; i < n; i++) f.strikes.push({x:clamp(x + (i - 1) * 150 + rnd(-20, 20), 40, W - 260), t:0, seed:rnd(0, 99)}); }
-      else if (k === 3) { f.cool = 1.7 / p; f.punch = .001; f.side = f.n % 2; f.ty = target(f).y; }
-      else { f.cool = (rage ? .55 : .78) / p; const q = f.hands[f.n % 2]; const a = Math.atan2(target(q).y - q.y, target(q).x - q.x); for (const d of [-.16, 0, .16]) bolt(q.x - 24, q.y, a + d, 220); if (rage) bolt(f.x - 60, f.y + 10, aim(f), 260, 8); }
-    }}
+  {name:'Strip unit 04', tip:'Break the cutter, then the guns, then the core', big:1.35, home:270, y:235, last:(f, q, p) => GUNS.wall(f, q, p),
+    frame:[['bGantry', -2, 0, .92, Math.PI / 2], ['bEngine', 118, 0], ['bGantry', -30, -2, .72], ['bBlock', 20, 0]], parts:() => [part('cutter', 'pSaw', -150, 0, 1, 5, 'saw', {hw:56, hh:56, spin:4}), part('gun', 'pGun', -20, -88, 2, 3.2, 'cannon'), part('gun', 'pGun', -20, 88, 2, 3.2, 'spread'), core(-28, 0, 3)],
+    move(f, dt){ hover(f, dt, 235, 60); }},
+  {name:'Cold battery', tip:'Silence the silos before the coolant tanks', big:1.35, home:290, y:225, last:(f, q, p) => { GUNS.wall(f, q, p); GUNS.silo(f, q, p); q.cool = 1.6 / p; },
+    frame:[['bEngine', 158, 0, .9], ['bGantry', 0, 0, 1.25]], parts:() => [part('silo', 'pSilo', -72, -58, 1, 3, 'silo', {hw:38, hh:28}), part('silo', 'pSilo', 40, -58, 1, 3, 'silo', {hw:38, hh:28}), part('coolant tank', 'pTank', -72, 62, 2, 3.4, 'wall', {hw:44, hh:28}), part('coolant tank', 'pTank', 40, 62, 2, 3.4, 'spread', {hw:44, hh:28}), part('main gun', 'pGun', -168, 0, 3, 4, 'cannon', {k:1.15}), core(-20, 0, 4)],
+    move(f, dt){ hover(f, dt, 220, 75); }},
+  {name:'Sterilizer', tip:'Four injectors, outer pair first', big:1.2, tall:1.12, home:195, y:228, last:(f, q, p) => { for (let i = 0; i < 3; i++) if (G.foes.length < 9) add('mine', q.x - 30 * q.k, q.y + (i - 1) * 50, {vx:-120, vy:(i - 1) * 60}); },
+    frame:[['bGantry', 24, 0, 1.4, Math.PI / 2], ['bBlock', 70, 0, .95], ['bEngine', 142, -84, .7], ['bEngine', 142, 84, .7]], parts:() => [part('injector', 'pNozzle', -34, -150, 1, 3, 'spray'), part('injector', 'pNozzle', -34, 150, 1, 3, 'spray'), part('injector', 'pNozzle', -50, -76, 2, 3.2, 'mine'), part('injector', 'pNozzle', -50, 76, 2, 3.2, 'spray'), core(-20, 0, 3)],
+    move(f, dt){ hover(f, dt, 226, 12); f.x += (W - this.home - 45 + Math.sin(f.t * .5) * 45 - f.x) * Math.min(1, dt); }},
+  {name:'Lens array', tip:'Thin lines show where the beams will burn', big:1.32, home:265, y:226, last:(f, q) => { const a = aim(q); for (const d of [-.34, 0, .34]) f.beams.push({q, a:a + d, t:0}); },
+    frame:[['bEngine', 96, 0, .8], ['bRing', 0, 0, 1.08]], parts:() => [...Array.from({length:6}, (_, i) => part('emitter', 'pLens', 0, 0, i % 2 ? 2 : 1, 1.35, 'beam', {hw:24, hh:24, slot:i, k:1.05})), core(0, 0, 3)],
+    pose(f, dt){ f.orbit = (f.orbit || 0) + dt * (.35 + .2 * f.stage) * (f.stage === 2 ? -1 : 1); for (const q of f.parts) if (q.slot !== undefined) { const a = f.orbit + q.slot * TAU / 6; q.ox = Math.cos(a) * 124 * f.B; q.oy = Math.sin(a) * 124 * f.B; q.a = a; } f.frame[1].a = f.orbit; },
+    move(f, dt){ hover(f, dt, 226, 14); }},
+  {name:'Crucible chain', tip:'Cut it from the tail, two wagons at a time', big:1.35, home:0, y:225, chain:true, last:(f, q, p) => { const o = rnd(0, 1); for (let i = 0; i < 22; i++) bolt(q.x, q.y, (i + o) / 22 * TAU, 150, 7); },
+    frame:[], parts:() => [...Array.from({length:6}, (_, i) => part('wagon', 'pCar', 0, 0, 3 - (i >> 1), 1.1, 'car', {hw:32, hh:28, link:i + 1, k:.92})), part('locomotive', 'pHead', 0, 0, 4, 5, 'core', {hw:40, hh:28, link:0})],
+    pose(f, dt){ f.mt = (f.mt || 0) + dt * (.42 + f.stage * .05); const late = Math.max(0, W * .8 - f.t * 300), at = m => [W * .64 + Math.sin(m) * W * .27 + late, 222 + Math.sin(m * 2.3) * 150]; for (const q of f.parts) { const m = f.mt - q.link * .25, [x, y] = at(m), [u, v] = at(m + .04); q.ox = x - f.x; q.oy = y - f.y; q.a = Math.atan2(v - y, u - x); } }, move(){}},
+  {name:'Monolith', tip:'It advances. The sky lights up before each strike', big:1.32, tall:1.06, home:165, y:226, last:(f, q, p) => { GUNS.strike(f, q, p); GUNS.strike(f, q, p); q.cool = 1.7 / p; },
+    frame:[['bSlab', 30, -178, 1], ['bSlab', 30, -59, 1], ['bSlab', 30, 60, 1], ['bSlab', 30, 179, 1]], parts:() => [part('gun', 'pGun', -42, -164, 1, 3, 'cannon', {k:1.1}), part('gun', 'pGun', -42, 130, 1, 3, 'spread', {k:1.1}), part('coil', 'pCoil', -46, -84, 2, 3.6, 'strike'), part('coil', 'pCoil', -46, 64, 2, 3.6, 'strike'), core(-40, -10, 3)],
+    move(f, dt){ f.y = 226; f.x += clamp(W - this.home - (f.stage - 1) * 90 - f.x, -26 * dt, 26 * dt); }}
 ];
 function startBoss(){
-  const def = BOSSES[TI], again = G.level > BOSSES.length; say(def.name, again ? 'It is back, and angrier' : def.tip); sfx.boss();
-  add('boss', W + 190, 250, {def, r:def.r, hp:Math.round((120 + 45 * Math.min(G.level, 10)) * def.hp * (G.two ? 1.6 : 1)), mt:0, n:0, a:0, again, extra:4});
+  const def = BOSSES[TI], again = G.level > BOSSES.length, unit = (13 + 4.5 * Math.min(G.level, 10)) * (G.two ? 1.6 : 1); say(def.name, again ? 'Rebuilt, and reinforced' : def.tip); sfx.boss();
+  const f = add('boss', W + 330, def.y, {def, again, extra:4, stage:1, open:0, beams:[], strikes:[]});
+  const B = f.B = def.big, V = def.tall || B; f.frame = def.frame.map(([art, ox, oy, k = 1, a = 0]) => ({art, ox:ox * B, oy:oy * B, k:k * B, a})); f.parts = def.parts(); for (const q of f.parts) { q.ox *= B; q.oy *= V; q.k *= B; q.hw *= B; q.hh *= B; } f.parts.forEach((q, i) => { q.hp = q.max = Math.round(q.hp * unit); q.cool = 1 + i * .45; q.n = 0; q.a ||= 0; q.r = Math.max(q.hw, q.hh); });
+  f.hp = f.max = f.parts.reduce((s, q) => s + q.hp, 0); place(f, 0);
 }
+function place(f, dt){
+  if (f.def.pose) f.def.pose(f, dt);
+  for (const q of f.parts) {
+    q.kick = Math.max(0, (q.kick || 0) - 5 * dt); q.hit = (q.hit || 0) - dt; if (q.spin && !q.dead) q.a += q.spin * dt * (q.go ? 3 : 1);
+    if (q.go) { q.go += dt / 2; const u = Math.min(1, q.go), e = Math.sin(Math.max(0, u - .22) / .78 * Math.PI); q.sx = u < .22 ? u * 90 : -e * q.far; q.sy = e * q.aim; if (u >= 1 || q.dead) { q.go = 0; q.sx = q.sy = 0; } }
+    q.x = f.x + q.ox + (q.sx || 0) + q.kick * 9; q.y = f.y + q.oy + (q.sy || 0);
+  }
+  for (const q of f.frame) { q.x = f.x + q.ox; q.y = f.y + q.oy; }
+}
+const inPart = (q, x, y, pad) => Math.abs(x - q.x) < q.hw + pad && Math.abs(y - q.y) < q.hh + pad;
 function moveBoss(f, dt, p){
   G.speed += (120 - G.speed) * Math.min(1, dt);
-  if (!f.def.own && !f.in) { f.x -= 170 * dt; f.y = 250; f.cool = .8; const x = f.x; f.def.move(f, 0, p, false); for (const q of new Set(f.parts || [])) q.x += x - f.x; f.x = x; f.cool = .8; if (f.x <= W - f.def.home) f.in = true; return; }
-  f.def.move(f, dt, p, f.hp < f.max * .45);
-  if (f.again && (f.extra -= dt) < 0) { f.extra = 3.2; ringOf(f, 12, 130, 6); }      // second time round: extra rings
+  if (!f.in && !f.def.chain) { f.x -= 150 * dt; if (f.x <= W - f.def.home) f.in = true; place(f, dt); return; }
+  f.def.move(f, dt); place(f, dt); if (f.def.chain && f.t < W * .8 / 300) return;
+  const now = f.parts.filter(q => !q.dead && q.stage === f.stage); f.open = clamp(f.open + (now.some(q => q.core) ? dt * .8 : -dt), 0, 1);
+  for (const q of now) if (!q.core || f.open > .9) if ((q.cool -= dt) < 0) GUNS[q.gun](f, q, p);
+  f.beams = f.beams.filter(b => (b.t += dt) < 1.75 && !b.q.dead); f.strikes = f.strikes.filter(b => (b.t += dt) < 1.45);
+  for (const b of f.beams) if (b.t > 1) { if (!b.on) { b.on = true; sfx.beam(); } for (const s of alive()) { const dx = s.x - b.q.x, dy = s.y - b.q.y; if (dx * Math.cos(b.a) + dy * Math.sin(b.a) > 0 && Math.abs(dx * Math.sin(b.a) - dy * Math.cos(b.a)) < 17) hurtShip(s); } }
+  for (const b of f.strikes) if (b.t > 1) { if (!b.on) { b.on = true; sfx.thunder(b.x); G.flash = Math.max(G.flash, .12); } for (const s of alive()) if (Math.abs(s.x - b.x) < 24) hurtShip(s); }
+  if (f.again && (f.extra -= dt) < 0) { f.extra = 3.2; const q = now[0] || f; for (let i = 0; i < 12; i++) bolt(q.x, q.y, i / 12 * TAU, 130, 6); }
+  for (const q of f.parts) if (q.dead && Math.random() < dt * 9) bit('trail', q.x + rnd(-18, 18), q.y + rnd(-14, 10), rnd(.6, 1.1), {vx:-60, vy:-rnd(20, 60), r:rnd(7, 15)});       // wrecked sections keep burning
+  for (const s of alive()) if (s.safe <= 0 && f.parts.some(q => !q.dead && inPart(q, s.x, s.y, 5))) hurtShip(s);
+}
+function hitPart(f, q, n, b){
+  if (f.dying || q.dead) return;
+  if (q.stage !== f.stage || (q.core && f.open < .9)) { if (b) { sfx.clank(b.x); for (let i = 0; i < 2; i++) bit('spark', b.x, b.y, .16, {vx:-rnd(100, 380), vy:rnd(-260, 260), c:'#ffffff', w:1}); } return; }      // still behind armour
+  q.hp -= n; q.hit = .07; f.hp = f.parts.reduce((s, q) => s + Math.max(0, q.hp), 0); if (b) hitSpark(b, T.main); sfx.hit(q.x); if (q.hp > 0) return;
+  q.dead = true; q.go = 0; q.sx = q.sy = 0; const left = f.parts.filter(o => !o.dead);
+  if (!left.length) { damage(f, 1e6); return; }
+  burst(q.x, q.y, 30, [T.main, T.accent, C.cream], 260); sfx.boom(1, q.x); sfx.rip(q.x); G.shake = Math.max(G.shake, 17); G.slowmo = Math.max(G.slowmo, .1); rumbleAll(260, .8); G.score += 600; G.texts.push({x:q.x, y:q.y, t:1, s:'+600'});
+  if (q.stage < Math.min(...left.map(o => o.stage))) { f.stage = Math.min(...left.map(o => o.stage)); G.bolts = []; for (const o of left) if (o.stage === f.stage) o.cool = Math.max(o.cool, .9); drop(q.x, q.y); }
 }
 
 /* ---------- damage, drops, effects ---------- */
@@ -531,7 +561,7 @@ function moveBoss(f, dt, p){
    sparks, burning wreckage that trails smoke and bounces, a shock wave, and dust if the ground is near. */
 function bit(kind, x, y, life, o){ G.bits.push({kind, x, y, vx:0, vy:0, t:life, life, a:rnd(0, TAU), spin:0, r:1, wait:0, ...o}); }
 function burst(x, y, n, cols, v = 220){
-  const big = v > 300, R = big ? 150 : n > 20 ? 96 : 60, drift = -G.speed * .45, low = groundY(x) - y;
+  const big = v > 300, R = big ? 185 : n > 20 ? 84 : 44, drift = -G.speed * .45, low = groundY(x) - y;
   bit('light', x, y, big ? .7 : .4, {r:R * 4.2, vx:drift}); bit('flash', x, y, big ? .26 : .15, {r:R * 1.7}); bit('streak', x, y, big ? .55 : .28, {r:R * (big ? 5 : 3.4), c:cols[0]});
   const balls = big ? 7 : n > 20 ? 4 : 2;
   for (let i = 0; i < balls; i++) { const a = rnd(0, TAU), q = i ? rnd(.25, .62) * R : 0; bit('boom', x + Math.cos(a) * q, y + Math.sin(a) * q * .8, rnd(.75, 1.05) * (big ? 1.7 : 1.15), {r:R * (i ? rnd(.5, .85) : 1.15), wait:i * rnd(.03, .07), vx:drift + Math.cos(a) * 26, vy:Math.sin(a) * 20 - 22, v:i % 2, flip:Math.random() < .5 ? -1 : 1, spin:rnd(-.35, .35)}); }
@@ -544,7 +574,7 @@ function burst(x, y, n, cols, v = 220){
 function hitSpark(b, c){ for (let i = 0; i < 3; i++) bit('spark', b.x, b.y, rnd(.1, .24), {vx:-rnd(60, 420), vy:rnd(-240, 240), c:i ? '#ffe0a8' : c, w:1.4}); }
 /* A guardian does not just vanish: it burns, breaks up in slow motion, then goes up all at once. */
 function burn(f, dt){
-  f.dying -= dt; f.hit = -1; f.x += Math.sin(f.dying * 60) * 1.6; f.y = Math.min(f.y + 13 * dt, groundY(f.x) - 40); for (const p of new Set(f.parts || [])) p.y += 13 * dt;
+  f.dying -= dt; f.hit = -1; f.x += Math.sin(f.dying * 60) * 1.6; f.y += 13 * dt; if (f.def.pose) for (const p of f.parts) p.y += 13 * dt; else place(f, 0);
   if ((f.pop = (f.pop || 0) - dt) < 0) { f.pop = rnd(.09, .2); const p = f.parts && Math.random() < .7 ? f.parts[Math.floor(rnd(0, f.parts.length))] : f; burst(p.x + rnd(-26, 26), p.y + rnd(-22, 22), Math.random() < .3 ? 22 : 10, [T.main, T.accent, C.cream]); sfx.boom(Math.random() < .35 ? 1 : 0, p.x); G.shake = Math.max(G.shake, 7); rumbleAll(90, .5); }
   if (f.dying <= 0) finish(f, false);
 }
@@ -559,14 +589,14 @@ function damage(f, n, quiet){
 function finish(f, quiet){
   f.dead = true; const boss = f.type === 'boss', cols = [T.main, T.accent, C.cream];
   if (!quiet) { G.kills++; G.chain++; G.chainT = 2.4; const pts = KIND[f.type].pts * Math.min(8, 1 + Math.floor(G.chain / 6)); G.score += pts; G.texts.push({x:f.x, y:f.y, t:.8, s:'+' + pts}); }
-  sfx.boom(boss ? 2 : f.r > 24 ? 1 : 0, f.x); G.shake = Math.max(G.shake, boss ? 34 : f.r > 24 ? 11 : 5);
+  sfx.boom(boss ? 2 : f.r > 16 ? 1 : 0, f.x); G.shake = Math.max(G.shake, boss ? 34 : f.r > 16 ? 11 : 5);
   if (f.type === 'rock' && !quiet) for (const d of [-1, 1]) add('pebble', f.x, f.y + d * 14, {vx:rnd(-220, -160), vy:d * rnd(50, 110)});
   if (boss) { for (const q of (f.parts || []).filter((_, i) => i % 3 === 0)) burst(q.x, q.y, 14, cols); G.flash = .75; }
-  burst(f.x, f.y, boss ? 90 : f.r > 24 ? 24 : 14, cols, boss ? 430 : 220);
+  burst(f.x, f.y, boss ? 90 : f.r > 16 ? 24 : 14, cols, boss ? 430 : 220);
   if (boss) {
     rumbleAll(900, 1); sfx.clear(); say(T.name + ' is free', f.def.name + ' destroyed'); G.gap = 3.6;
     drop(f.x, f.y - 40, 'life'); drop(f.x, f.y + 40, 'bomb'); if (G.two) drop(f.x, f.y, 'power');
-  } else if (!quiet && (f.type === 'gunship' || G.kills % (G.two ? 8 : 11) === 0)) drop(f.x, f.y);
+  } else if (!quiet && (KIND[f.type].mid && (f.r > 17 || Math.random() < .5) || G.kills % (G.two ? 8 : 11) === 0)) drop(f.x, f.y);
 }
 function drop(x, y, kind){
   const up = alive(), weak = up.some(s => s.power < 5), low = up.some(s => s.lives < 3);
@@ -593,13 +623,13 @@ function bomb(p){
   const s = G.ships[p]; if (!s || s.lives <= 0 || s.bombs <= 0 || G.state !== 'play') return;
   s.bombs--; G.bolts = []; G.flash = .45; G.shake = 14; s.safe = Math.max(s.safe, 1); sfx.boom(2, s.x); rumble(p, 350, .9);
   bit('ring', s.x, s.y, .9, {ring:1500, c:C.sun}); bit('streak', s.x, s.y, .7, {r:1400, c:C.sun}); for (let i = 0; i < 9; i++) bit('boom', s.x + 120 + i * (W - 160) / 9, rnd(60, 400), rnd(.8, 1.3), {r:rnd(60, 120), wait:.05 + i * .05, vx:-90, v:i % 2, flip:i % 3 ? 1 : -1});
-  for (const f of [...G.foes]) if (f.x < W + 20) damage(f, f.type === 'boss' ? 25 : 12);
+  for (const f of [...G.foes]) if (f.type === 'boss') { for (const q of f.parts) if (q.stage === f.stage && q.x < W + 20) hitPart(f, q, 16); } else if (f.x < W + 20) damage(f, 12);
 }
 function fire(s){
   const L = [[[0, 0]], [[-6, 0], [6, 0]], [[0, 0], [-7, -.1], [7, .1]], [[-6, 0], [6, 0], [-10, -.13], [10, .13]], [[0, 0], [-7, -.04], [7, .04], [-12, -.18], [12, .18]]][s.power - 1];
-  for (const [o, a] of L) G.shots.push({p:s.p, x:s.x + 46, y:s.y + 3 + o, vx:Math.cos(a) * 980, vy:Math.sin(a) * 980, a});
+  for (const [o, a] of L) G.shots.push({p:s.p, x:s.x + 30, y:s.y + 2 + o * .8, vx:Math.cos(a) * 980, vy:Math.sin(a) * 980, a});
   sfx.shot(s.p, s.x); s.cool = .14;
-  if (s.power > 1 && --s.lob < 0) { s.lob = s.power > 3 ? 2 : 4; G.shots.push({p:s.p, lob:1, x:s.x + 4, y:s.y + 12, vx:260, vy:60, a:0}); }     // ground bombs, for the turrets
+  if (s.power > 1 && --s.lob < 0) { s.lob = s.power > 3 ? 2 : 4; G.shots.push({p:s.p, lob:1, x:s.x + 3, y:s.y + 8, vx:260, vy:60, a:0}); }     // ground bombs, for the turrets
 }
 
 /* ---------- update ---------- */
@@ -612,25 +642,27 @@ function update(dt){
   const up = alive();
   for (const s of up) {
     const i = inp[s.p], v = i.quick ? 430 * TOUCH.speed : 430, k = Math.min(1, (i.quick ? 22 : 14) * dt), py = s.y; s.vx += (i.x * v - s.vx) * k; s.vy += (i.y * v - s.vy) * k;
-    s.x = clamp(s.x + s.vx * dt + s.dx, 40, W - 60); s.y = clamp(s.y + s.vy * dt + s.dy, 30, groundY(s.x) - 17); s.dx = s.dy = 0;
+    s.x = clamp(s.x + s.vx * dt + s.dx, 40, W - 60); s.y = clamp(s.y + s.vy * dt + s.dy, 30, groundY(s.x) - 13); s.dx = s.dy = 0;
+    if (WX.gust) { s.x = clamp(s.x + WX.gust * 58 * dt, 40, W - 60); s.y = clamp(s.y + Math.sin(WX.t * 3.1 + s.p * 2) * WX.storm * 20 * dt, 30, groundY(s.x) - 13); }        // wind pushes, storms shake
     s.tilt += (clamp((s.y - py) / dt / 430, -1, 1) - s.tilt) * Math.min(1, 10 * dt);
     s.safe -= dt; s.cool -= dt; if (i.fire && s.cool <= 0) fire(s);
   }
   if (!up.length && (G.overT -= dt) <= 0) { gameOver(); return; }
 
   if (!G.warp && !G.queue.length && !G.foes.length && up.length && (G.gap -= dt) <= 0) { G.gap = 1; nextWave(); }
-  for (const q of G.queue) if ((q.t -= dt) <= 0) add(q.type, W + 40, q.y, q.o);
+  for (const q of G.queue) if ((q.t -= dt) <= 0) add(q.type, W + (q.type === 'hauler' ? 95 : 60), q.y, q.o);
   G.queue = G.queue.filter(q => q.t > 0);
 
-  for (const b of G.shots) { if (b.lob) { b.vy += 620 * dt; b.a = Math.atan2(b.vy, b.vx); if (b.y > groundY(b.x) - 4) { b.gone = true; bit('boom', b.x, b.y - 6, .6, {r:26, vx:-G.speed, v:0, flip:1}); for (let i = -1; i < 2; i++) bit('dust', b.x, b.y, .5, {vx:-G.speed + i * 50, vy:-14, r:13}); } } b.x += b.vx * dt; b.y += b.vy * dt; }
+  for (const b of G.shots) { if (b.lob) { b.vy += 620 * dt; b.vx += WX.gust * 120 * dt; b.a = Math.atan2(b.vy, b.vx); if (b.y > groundY(b.x) - 4) { b.gone = true; bit('boom', b.x, b.y - 6, .6, {r:26, vx:-G.speed, v:0, flip:1}); for (let i = -1; i < 2; i++) bit('dust', b.x, b.y, .5, {vx:-G.speed + i * 50, vy:-14, r:13}); } } b.x += b.vx * dt; b.y += b.vy * dt; }
   for (const f of [...G.foes]) {
     if (f.dead) continue; if (f.dying) { burn(f, dt); continue; }
-    if (up.length) moveFoe(f, dt); else if (f.type === 'turret') { f.x -= G.speed * dt; f.y = groundY(f.x) - 11; } else if (f.type !== 'boss' && f.type !== 'pod') f.x -= 90 * dt;
+    if (up.length) moveFoe(f, dt); else if (f.type === 'turret' || f.type === 'truck') { f.x -= G.speed * dt; f.y = groundY(f.x) - 11; } else if (f.type !== 'boss') f.x -= 90 * dt;
+    if (f.type === 'boss') { for (const b of G.shots) if (!b.gone && b.x < W + 10) { const q = f.parts.find(q => !q.dead && inPart(q, b.x, b.y, 4)); if (q) { b.gone = true; hitPart(f, q, b.lob ? 3 : 1, b); } } continue; }
     for (const b of G.shots) if (!b.gone && !f.dead && b.x < W + 10 && touches(f, b.x, b.y, b.lob ? 12 : 5)) { b.gone = true; hitSpark(b, T.main); damage(f, b.lob ? 3 : 1); }
   }
   for (const b of G.bolts) {
     b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > groundY(b.x)) b.gone = true;
-    const s = up.find(s => s.lives > 0 && s.safe <= 0 && Math.hypot((b.x - s.x) * .8, b.y - s.y) < b.r + 7);
+    const s = up.find(s => s.lives > 0 && s.safe <= 0 && Math.hypot((b.x - s.x) * .8, b.y - s.y) < b.r + 4);
     if (s) { b.gone = true; hurtShip(s); break; }
   }
   for (const d of G.drops) {
@@ -662,14 +694,98 @@ function effects(dt){
    2. Landscapes: height profiles shaded pixel by pixel, in layers that scroll at different speeds.
    3. Skies: shaded spheres, rings, suns, aurora and cloud. Each planet is prepared in small slices ahead of time. */
 const P = d => new Path2D(d);
-const SHIP = [{trim:'#0f7d78', shot:'#3dfbe2'}, {trim:'#5a2fd0', shot:'#b98cff'}];
-/* [colour, outline, material]: m metal plate, a faceted armour with small fittings, o smooth shell, g glass, e light, r rock, c crystal, k dark recess */
-const shipArt = c => [                                            // a black wedge: forked railgun prow, blade fins, bare engine block
-  ['#171a20', 'M-14-8-32-28-50-32-40-8z', 'a'], [c.shot, 'M-32-28-50-32-49-30.200-32.500-26.300z', 'e'], ['#15181d', 'M-12 7-34 21-54 23-38 7z', 'a'],
-  ['#3a414c', 'M-47-10-22-12-14-5-14 8-22 12-47 10z', 'a'], ['#07090c', 'M-51-8.500h6v7h-6zM-51 1.500h6v7h-6zM-43-6h15v12h-15z', 'k'], ['#ff7a30', 'M-42-4.500h13v1.500h-13zM-42-.7h13v1.500h-13zM-42 3.100h13v1.500h-13z', 'e'],
-  ['#4d5663', 'M-24-11 0-14 24-7 50-1.500 22 .2-20 .2z', 'a'], ['#1c2027', 'M-20 .2 22 .2 32 3 10 10.500-18 9.500z', 'a'], ['#343b46', 'M8 4.500 47 5.200 47 7.400 28 9.500 8 10z', 'a'],
-  ['#07090c', 'M-6-12.300 8-12 27-6 11-4.800-2-5.500z', 'k'], [c.shot, 'M1-10.600 8-10.500 22-6.500 11-6z', 'e'], [c.trim, 'M-17-11.200-9-12.300-13-1-23-1z', 'a'], ['#07090c', 'M-8 2.500 6 2.500 1 7-10 7z', 'k'],
-  [c.shot, 'M24 2H48V3.500H24zM-19-.3H20V.7H-19z', 'e'], ['#2a3039', 'M6 6-14 20-40 25-22 6z', 'a'], [c.trim, 'M-4 8-15 16-24 18-14 8z', 'a'], [c.shot, 'M-14 20-40 25-38.500 23-14.500 18.200z', 'e'], ['#5b6471', 'M-31-12-30-20H-29L-28.500-12zM-26-12-25.500-17H-24.700V-12z', 'm']];
+/* ---------- parts kit: machines are assembled from boxes, tubes, tanks, trusses, nozzles and rivets ---------- */
+const box = (x, y, w, h, k = 2) => `M${x + k} ${y}H${x + w - k}L${x + w} ${y + k}V${y + h - k}L${x + w - k} ${y + h}H${x + k}L${x} ${y + h - k}V${y + k}z`;
+const circ = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+const cyl = (x, y, w, h) => `M${x + h / 2} ${y}H${x + w - h / 2}a${h / 2} ${h / 2} 0 0 1 0 ${h}H${x + h / 2}a${h / 2} ${h / 2} 0 0 1 0 ${-h}z`;
+const many = (n, fn) => Array.from({length:n}, (_, i) => fn(i)).join('');
+const bar = (x1, y1, x2, y2, w) => { const l = Math.hypot(x2 - x1, y2 - y1), a = -(y2 - y1) / l * w / 2, b = (x2 - x1) / l * w / 2; return `M${(x1 + a).toFixed(2)} ${(y1 + b).toFixed(2)}L${(x2 + a).toFixed(2)} ${(y2 + b).toFixed(2)}L${(x2 - a).toFixed(2)} ${(y2 - b).toFixed(2)}L${(x1 - a).toFixed(2)} ${(y1 - b).toFixed(2)}z`; };
+const tube = (pts, w) => pts.slice(1).map((p, i) => bar(...pts[i], ...p, w)).join('') + pts.map(p => circ(...p, w * .62)).join('');
+const truss = (x, y, w, h, n, t) => bar(x, y, x + w, y, t) + bar(x, y + h, x + w, y + h, t) + many(n, i => bar(x + w * i / n, y + (i % 2 ? h : 0), x + w * (i + 1) / n, y + (i % 2 ? 0 : h), t * .8) + bar(x + w * i / n, y, x + w * i / n, y + h, t * .7));
+const bell = (x, y, l, h) => `M${x} ${y - h * .22}L${x - l * .3} ${y - h * .27}L${x - l * .65} ${y - h * .4}L${x - l} ${y - h * .5}V${y + h * .5}L${x - l * .65} ${y + h * .4}L${x - l * .3} ${y + h * .27}L${x} ${y + h * .22}z`;       // exhaust to the left; negative length turns it round
+const rivets = (x, y, dx, dy, n, r = .7) => many(n, i => circ(x + dx * i, y + dy * i, r));
+const slots = (x, y, w, h, dx, dy, n) => many(n, i => `M${x + dx * i} ${y + dy * i}h${w}v${h}h${-w}z`);
+
+const SHIP = [{trim:'#128b84', shot:'#3dfbe2'}, {trim:'#6535dd', shot:'#b98cff'}];
+/* Player craft: engine cluster, thrust frame, propellant tanks, command module, forward shield, railgun on a rail. */
+const shipArt = c => [
+  ['#3a3f48', bell(-38, -9.500, 15, 14) + bell(-38, 7.500, 15, 14), 't'], ['#15171b', slots(-52, -16.500, 1.300, 14, 0, 17, 2) + slots(-47.500, -14.500, 1.100, 10, 0, 17, 2) + slots(-43.500, -12.500, 1, 6, 0, 17, 2), 'k'],
+  ['#6a7380', truss(-39, -14, 14, 26, 2, 1.500), 'm'], ['#23272e', box(-37, -4, 16, 7, 1), 'a'],
+  ['#b9bfc6', cyl(-30, -18, 36, 13), 'y'], ['#959da7', cyl(-30, 3.500, 36, 13), 'y'], ['#363c46', slots(-21, -18.300, 2, 13.600, 9, 0, 3) + slots(-21, 3.200, 2, 13.600, 9, 0, 3), 'm'], [c.trim, 'M-17.500-17.600H-13V-5.400H-17.500zM-17.500 3.900H-13V16.100H-17.500z', 'm'],
+  ['#2c323b', box(-31, -5, 66, 8.500, 1.500), 'a'], ['#7d8692', tube([[-29, -.5], [-14, -.5], [-11, 2], [6, 2]], 1.300) + tube([[-29, 1.600], [-16, 1.600], [-13, -3], [4, -3]], 1.100), 't'],
+  ['#535c69', box(3, -14, 27, 23, 4), 'a'], ['#343a44', box(6, -18.500, 15, 6, 1.500) + box(8, 5, 20, 7, 1.500), 'a'], ['#7f8996', box(5, -4, 9, 9, 1) + box(16, -1, 11, 6, 1), 'a'], [c.trim, box(5, -12, 7, 6, 1) + 'M16 6H27V8H16z', 'a'], ['#a3abb5', rivets(15.500, -12.500, 2.600, 0, 5, .55) + rivets(4.600, 7, 0, -2.600, 4, .5) + rivets(17, 4, 2.300, 0, 5, .45), 'm'],
+  ['#06080b', box(14, -10, 15, 5.500, 1), 'k'], [c.shot, 'M16-8.400H27V-6.300H16z', 'e'],
+  ['#1b1f25', 'M30-10h3.500v16h-3.500z', 'k'], ['#8b949f', 'M33-13 38-10 41.500-4V1L38 7 33 10z', 'a'], ['#454d58', 'M34.500-8H38V5H34.500z', 'a'],
+  ['#20242b', box(-8, 11.500, 27, 7, 1.500), 'a'], ['#707a87', 'M17 12.500H54V13.900H17zM17 16.100H54V17.500H17z', 'm'], ['#333943', slots(24, 11.700, 2.200, 6.700, 7, 0, 4) + box(50, 11.500, 5, 7, 1), 'm'], [c.shot, 'M19 14.500H51V15.500H19z', 'e'],
+  ['#8a939e', bar(9, -18, 9, -28, 1) + bar(17, -18, 22, -25, .9) + bar(17, -18, 14, -23, .7) + bar(38, -6, 50, -9.500, .9) + bar(38, -4, 47, -4, .7), 'm'], ['#b4bbc3', 'M3.500-28.500a5.500 3.500 0 0 0 11 0z', 't'],
+  ['#15181d', box(-26, 17.500, 17, 4.500, 1), 'k'], ['#ff6a30', slots(-24.500, 18.700, 1.300, 2.200, 2.900, 0, 5), 'e'], ['#59626f', box(-35, -19.500, 5, 4, 1) + box(-35, 14, 5, 4, 1) + box(28, -17, 4, 4, .8) + box(28, 9.500, 4, 4, .8) + bar(-33, -16, -33, -12, 1.500) + bar(-33, 10, -33, 15, 1.500) + bar(28, -14, 26, -11, 1.500) + bar(28, 10, 26, 7, 1.500), 'm'],
+  [c.shot, circ(-33, -20.500, 1) + circ(9, -29.500, .9) + circ(50.500, -9.700, .8), 'e'], ['#ff8a3a', slots(-40, -11.300, 1.500, 3.600, 0, 17, 2), 'e']];
+
+const KIT = {
+  /* small craft, facing left */
+  skiff:[['#383d46', bell(17, -4, -13, 11) + bell(17, 7, -11, 9), 't'], ['#6a7380', truss(-2, -9, 22, 18, 3, 1.300) + box(16, -7, 4, 17, 1), 'm'], ['dark', cyl(-3, -12, 19, 8), 'y'], ['#1d2127', slots(1, -12.200, 1.500, 8.400, 5, 0, 3), 'm'], ['dark', box(-2, 2, 18, 9, 1.500), 'a'], ['light', box(-21, -8, 20, 16, 4), 'a'], ['dark', box(-18, -12, 11, 5, 1.300) + box(-24, -4, 5, 9, 1.300), 'a'], ['ink', box(-19, -5, 10, 5, 1), 'k'], ['main', 'M-18-3.500H-11V-1.800H-18z', 'e'], ['#79828e', bar(-8, 10, -37, 10, 2) + bar(-12, 12.600, -33, 12.600, 1.300) + box(-17, 7, 17, 7.500, 1), 'm'], ['#8a939e', bar(-12, -12, -16, -20, .8) + bar(-9, -12, -9, -18, .7) + rivets(-7, 5, 2.400, 0, 3, .5), 'm'], ['#6f7884', tube([[-3, 0], [5, 0], [8, 3], [15, 3]], 1.100), 't'], ['accent', 'M15-6h1.500v4h-1.500zM15 5.200h1.500v3.600h-1.500z', 'e'], ['main', circ(-16, -20.500, .9) + 'M-38 9.200h1.500v1.600h-1.500z', 'e']],
+  dart:[['#383d46', bell(-13, 0, 11, 11), 't'], ['light', cyl(-16, -4.500, 40, 9), 'y'], ['dark', slots(-13, -5, 2.500, 10, 10, 0, 3) + 'M18-4.200 28-1V1L18 4.200z', 'm'], ['ink', 'M10-3H15V3H10z', 'k'], ['main', 'M11-1.200H14V1.200H11zM-2-.6H7V.6H-2z', 'e'], ['#6f7884', tube([[-11, -5.500], [4, -5.500]], 1.200) + tube([[-11, 5.500], [4, 5.500]], 1.200), 't'], ['accent', 'M-14-2h1.500v4h-1.500z', 'e']],
+  gunship:[['#383d46', bell(31, -10, -17, 15) + bell(31, 6, -17, 15), 't'], ['#16181c', slots(44, -16.500, 1.300, 13, 0, 16, 2) + slots(39, -14.500, 1.200, 9, 0, 16, 2), 'k'], ['#6a7380', truss(14, -18, 19, 32, 2, 1.700) + box(29, -17, 5, 30, 1.500), 'm'], ['dark', cyl(2, -23, 30, 11), 'y'], ['dark', cyl(2, 8, 30, 11), 'y'], ['#1d2127', slots(8, -23.200, 2, 11.400, 9, 0, 3) + slots(8, 7.800, 2, 11.400, 9, 0, 3), 'm'], ['light', box(-31, -16, 48, 30, 6), 'a'], ['dark', box(-26, -22, 25, 8, 2) + box(-38, -7, 10, 15, 2.500) + box(-3, -11, 17, 20, 2), 'a'], ['ink', box(-30, -9, 17, 6, 1.200) + slots(0, -8, 11, 2, 0, 4.500, 4), 'k'], ['main', 'M-28-7.200H-16V-4.900H-28z', 'e'], ['accent', slots(1, -7.300, 9, .8, 0, 4.500, 4), 'e'],
+    ['#2c313a', box(-24, 14, 25, 9, 2), 'a'], ['#454c57', circ(-12, 14, 5.500), 'y'], ['#79828e', bar(-22, 18, -49, 18, 2.600) + bar(-22, 21.300, -46, 21.300, 1.600), 'm'], ['#343a43', slots(-49, 16, 3.500, 4.200, 7, 0, 2), 'm'], ['#8a939e', bar(-18, -22, -22, -33, .9) + bar(-13, -22, -13, -30, .8) + rivets(-24, 11, 4, 0, 8, .6) + rivets(-24, -13.500, 4, 0, 6, .6), 'm'], ['#b4bbc3', 'M-12-29a5.500 3.500 0 0 0 11 0z', 't'], ['#6f7884', tube([[-10, 4], [-2, 4], [-2, 12], [6, 12]], 1.500) + tube([[-8, -14], [6, -14], [9, -12]], 1.300), 't'], ['main', circ(-22.500, -33.500, 1) + 'M-51 17h1.600v2h-1.600z', 'e']],
+  mine:[['#59626f', many(8, i => bar(Math.cos(i * TAU / 8) * 9, Math.sin(i * TAU / 8) * 9, Math.cos(i * TAU / 8) * 19, Math.sin(i * TAU / 8) * 19, 2.400)), 'm'], ['dark', box(-11, -11, 22, 22, 6), 'a'], ['light', box(-8, -8, 16, 16, 4.500), 'a'], ['ink', circ(0, 0, 5), 'k'], ['main', circ(0, 0, 2.600), 'e']],
+  /* tracked tank, facing left */
+  tank:[['#14161a', 'M-39 11-33 2H35L42 9 36 21H-31z', 'k'], ['#4b525d', many(15, i => `M${-34 + i * 4.800} 20.500h3.800v2.600h-3.800z`) + many(15, i => `M${-34 + i * 4.800} 1h3.800v2.200h-3.800z`), 'm'], ['#565e6a', many(6, i => circ(-27 + i * 11, 14.500, 5.600)), 'y'], ['#23272e', many(6, i => circ(-27 + i * 11, 14.500, 2.400)), 'k'], ['#8a939e', many(6, i => circ(-27 + i * 11, 14.500, 1.100)) + circ(-35, 10, 3) + circ(37, 10, 3), 'm'],
+    ['dark', 'M-43 4-34-6H36L42 1 38 8H-37z', 'a'], ['light', many(5, i => box(-31 + i * 14, -1, 13, 9, 1)), 'a'], ['#a3abb5', many(5, i => rivets(-29 + i * 14, .8, 9, 0, 2, .55) + rivets(-29 + i * 14, 6.200, 9, 0, 2, .55)), 'm'], ['ink', slots(20, -5, 1.400, 4.500, 2.600, 0, 6), 'k'], ['#383d46', cyl(29, -9, 13, 5.500), 't'],
+    ['dark', 'M-25-5-15-22H14L24-17 26-5z', 'a'], ['light', 'M-21-9-13-19.500H2L4-9z', 'a'], ['#2c313a', box(5, -20, 16, 11, 1.500) + box(-6, -26, 13, 5, 1.300), 'a'], ['ink', box(-19, -16, 8, 3.500, .8) + box(-4, -24.500, 6, 2.200, .5), 'k'], ['main', 'M-18-15H-12.500V-13.600H-18zM-3.400-24H1V-22.900H-3.400z', 'e'], ['#79828e', bar(10, -20, 15, -39, .8) + bar(16, -19, 18, -31, .7) + many(3, i => bar(16 + i * 3, -11, 13 + i * 3, -15, 2)), 'm'], ['#6f7884', tube([[-10, -7.500], [8, -7.500], [12, -5]], 1.300), 't'], ['accent', slots(8, -17, 9, .9, 0, 3, 3), 'e'], ['main', circ(15, -39.500, .9), 'e']],
+  barrel:[['#3a4049', box(-6, -5, 14, 10, 2), 'a'], ['#79828e', 'M6-2.500H44V2.500H6z', 't'], ['#3a4049', 'M16-3.600H27V3.600H16z', 't'], ['#2c313a', box(40, -4, 9, 8, 1), 'm'], ['ink', slots(42, -4.200, 1.500, 8.400, 3.500, 0, 2), 'k']],
+
+  /* boss structure */
+  bBlock:[['#23272e', box(-66, -52, 132, 104, 10), 'a'], ['dark', box(-60, -46, 52, 40, 5) + box(-2, -46, 60, 26, 5) + box(-60, 4, 40, 42, 5) + box(4, 12, 54, 34, 5), 'a'], ['light', box(-54, -40, 22, 28, 3) + box(6, -40, 30, 14, 3) + box(12, 18, 26, 22, 3), 'a'], ['ink', slots(-26, -38, 14, 2.600, 0, 6, 5) + slots(42, 18, 3, 22, 5.500, 0, 3) + box(-16, -14, 74, 18, 3), 'k'], ['#7d8692', tube([[-14, -9], [20, -9], [26, -3], [56, -3]], 3.600) + tube([[-14, -2], [12, -2], [18, 1], [56, 1]], 2.400), 't'], ['#6a7380', truss(-62, 46, 124, 9, 10, 1.700) + truss(-62, -56, 124, 9, 10, 1.700), 'm'], ['#a3abb5', rivets(-56, -8.500, 5, 0, 9, .9) + rivets(-56, 43, 5, 0, 7, .9) + rivets(8, 15, 5, 0, 9, .8) + rivets(2, -23, 6, 0, 9, .8), 'm'], ['accent', slots(-25, -37.200, 12, .9, 0, 6, 5), 'e'], ['main', 'M-50 24h18v2h-18zM-50 30h18v2h-18z', 'e']],
+  bGantry:[['#4c5561', truss(-112, -20, 224, 40, 12, 3), 'm'], ['#23272e', box(-108, -8, 216, 16, 3), 'a'], ['#7d8692', tube([[-108, -13], [-40, -13], [-32, -5], [30, -5], [38, -13], [108, -13]], 3.200) + tube([[-108, 13], [-60, 13], [-52, 5], [50, 5], [58, 13], [108, 13]], 3.200), 't'], ['dark', many(5, i => box(-104 + i * 46, -24, 18, 48, 3)), 'a'], ['ink', many(5, i => slots(-100 + i * 46, -16, 10, 2, 0, 5, 7)), 'k'], ['accent', many(4, i => slots(-76 + i * 46, -1, 12, 1.600, 0, 0, 1)), 'e']],
+  bEngine:[['#383d46', bell(-6, -27, -44, 34) + bell(-6, 9, -44, 34) + bell(-2, 36, -28, 18), 't'], ['#14161a', slots(26, -41, 2, 28, 0, 36, 2) + slots(15, -37, 2, 20, 0, 36, 2) + slots(34, -44, 2.500, 34, 0, 36, 2), 'k'], ['dark', box(-44, -48, 42, 96, 7), 'a'], ['light', box(-38, -40, 16, 34, 3) + box(-38, 6, 28, 30, 3), 'a'], ['#7d8692', tube([[-18, -40], [-14, -30], [-14, 0], [-8, 8]], 4) + tube([[-26, -4], [-8, -4], [-4, -20]], 3), 't'], ['#a3abb5', rivets(-41, -44, 0, 6, 16, .9), 'm'], ['#ff8a3a', slots(-7, -32, 3, 10, 0, 36, 2), 'e']],
+  bSlab:[['#1c1f25', box(-58, -60, 116, 120, 2), 'a'], ['dark', box(-54, -56, 30, 112, 2) + box(-20, -56, 74, 34, 2) + box(-20, 24, 74, 32, 2), 'a'], ['ink', box(-20, -18, 74, 38, 2) + slots(-48, -50, 18, 1.800, 0, 5, 21), 'k'], ['#4c5561', slots(-14, -16, 5, 34, 11, 0, 6), 'm'], ['light', box(-12, -50, 28, 22, 2) + box(22, 30, 26, 20, 2), 'a'], ['#7d8692', tube([[-20, 21], [54, 21]], 2.600) + tube([[-20, -20], [54, -20]], 2.600), 't'], ['main', 'M-56.500-58h1.600V58h-1.600z', 'e'], ['accent', slots(-7, -15, 1.200, 32, 11, 0, 5), 'e'], ['#a3abb5', rivets(-10, -26, 6, 0, 10, .9) + rivets(-10, 27.500, 6, 0, 5, .9), 'm']],
+  bRing:[['#23272e', many(12, i => { const a = i * TAU / 12, b = a + TAU / 13; return `M${Math.cos(a) * 128} ${Math.sin(a) * 128}L${Math.cos(b) * 128} ${Math.sin(b) * 128}L${Math.cos(b) * 98} ${Math.sin(b) * 98}L${Math.cos(a) * 98} ${Math.sin(a) * 98}z`; }), 'a'], ['light', many(12, i => { const a = i * TAU / 12 + .1, b = a + TAU / 20; return `M${Math.cos(a) * 121} ${Math.sin(a) * 121}L${Math.cos(b) * 121} ${Math.sin(b) * 121}L${Math.cos(b) * 108} ${Math.sin(b) * 108}L${Math.cos(a) * 108} ${Math.sin(a) * 108}z`; }), 'a'], ['#5d6672', many(6, i => { const a = i * TAU / 6 + .26; return bar(Math.cos(a) * 40, Math.sin(a) * 40, Math.cos(a) * 100, Math.sin(a) * 100, 5) + bar(Math.cos(a + .1) * 40, Math.sin(a + .1) * 40, Math.cos(a - .08) * 100, Math.sin(a - .08) * 100, 2); }), 'm'], ['accent', many(12, i => { const a = i * TAU / 12 + .42; return circ(Math.cos(a) * 114, Math.sin(a) * 114, 2); }), 'e']],
+  /* boss parts that can be shot off */
+  pGun:[['#23272e', box(-20, -22, 48, 44, 6), 'a'], ['light', 'M-26-14-16-24H14L22-16V16L14 24H-16L-26 14z', 'a'], ['dark', box(-12, -17, 26, 34, 3), 'a'], ['ink', box(-30, -12, 10, 24, 2) + slots(-6, -12, 14, 2, 0, 5, 5), 'k'], ['#79828e', 'M-62-10H-20V-4H-62zM-62 4H-20V10H-62z', 't'], ['#343a43', slots(-60, -11.500, 5, 9, 13, 0, 3) + slots(-60, 2.500, 5, 9, 13, 0, 3), 'm'], ['#6f7884', tube([[10, -20], [22, -20], [27, -12], [27, 12], [22, 20], [10, 20]], 2.800), 't'], ['main', 'M-24-1.500H-14V1.500H-24z', 'e'], ['accent', slots(-5, -11.500, 12, 1, 0, 5, 5), 'e'], ['#a3abb5', rivets(-14, -20.500, 5, 0, 6, .8) + rivets(-14, 20.500, 5, 0, 6, .8), 'm']],
+  pSilo:[['#23272e', box(-36, -26, 72, 52, 5), 'a'], ['light', box(-32, -22, 64, 44, 4), 'a'], ['ink', many(8, i => circ(-22 + (i % 4) * 14.600, i > 3 ? 10 : -10, 5.800)), 'k'], ['#79828e', many(8, i => circ(-22 + (i % 4) * 14.600, i > 3 ? 10 : -10, 3)), 't'], ['main', many(8, i => circ(-22 + (i % 4) * 14.600, i > 3 ? 10 : -10, 1.200)), 'e'], ['dark', box(-40, -30, 9, 60, 2) + box(31, -30, 9, 60, 2), 'a'], ['#a3abb5', rivets(-29, 0, 7.200, 0, 9, .8) + rivets(-36, -26, 0, 7.400, 8, .8) + rivets(36, -26, 0, 7.400, 8, .8), 'm'], ['accent', 'M-28-19H28V-17.600H-28zM-28 17.600H28V19H-28z', 'e']],
+  pTank:[['#4c5561', truss(-42, -26, 84, 52, 6, 2.200), 'm'], ['light', cyl(-44, -23, 88, 21), 'y'], ['light', cyl(-44, 2, 88, 21), 'y'], ['#23272e', slots(-28, -23.500, 4, 22, 17, 0, 4) + slots(-28, 1.500, 4, 22, 17, 0, 4), 'm'], ['#7d8692', tube([[-36, -26], [-36, -31], [30, -31], [36, -24]], 2.600) + tube([[-20, 0], [-20, 28], [28, 28], [28, 22]], 2.600), 't'], ['dark', box(-10, -6, 22, 13, 2), 'a'], ['main', 'M-6-1.500H8V1.500H-6zM-43-13.500h2v3h-2zM-43 11h2v3h-2z', 'e'], ['accent', slots(-22, -13, 9, 1.200, 17, 0, 3), 'e']],
+  pSaw:[['#8b949f', many(20, i => { const a = i * TAU / 20, r = (q, d) => `${(Math.cos(a + d) * q).toFixed(1)} ${(Math.sin(a + d) * q).toFixed(1)}`; return `M${r(56, -.02)}L${r(70, .16)}L${r(56, .26)}z`; }), 'm'], ['dark', circ(0, 0, 58), 'm'], ['light', circ(0, 0, 50), 'm'], ['ink', many(6, i => { const a = i * TAU / 6; return circ(Math.cos(a) * 32, Math.sin(a) * 32, 9.500); }), 'k'], ['#23272e', circ(0, 0, 20), 'a'], ['#79828e', circ(0, 0, 11), 'y'], ['#a3abb5', many(12, i => { const a = i * TAU / 12; return circ(Math.cos(a) * 16, Math.sin(a) * 16, 1.300) + circ(Math.cos(a) * 46, Math.sin(a) * 46, 1.300); }), 'm'], ['main', circ(0, 0, 4), 'e']],
+  pNozzle:[['#23272e', box(-14, -25, 46, 50, 5), 'a'], ['light', box(-8, -20, 26, 40, 4), 'a'], ['#383d46', bell(-12, 0, 34, 38), 't'], ['#14161a', slots(-46, -19, 2.200, 38, 0, 0, 1) + slots(-36, -16, 1.800, 32, 0, 0, 1) + slots(-26, -12, 1.600, 24, 0, 0, 1), 'k'], ['#7d8692', tube([[30, -18], [8, -26], [-10, -14]], 3) + tube([[30, 18], [8, 26], [-10, 14]], 3), 't'], ['ink', slots(-3, -14, 16, 2.400, 0, 6, 5), 'k'], ['main', slots(-2, -13.400, 14, 1.100, 0, 6, 5) + 'M-46.500-13h1.500v26h-1.500z', 'e'], ['#a3abb5', rivets(22, -20, 0, 5, 9, .9), 'm']],
+  pLens:[['#23272e', box(-22, -22, 44, 44, 9), 'a'], ['light', circ(0, 0, 20), 'm'], ['dark', circ(0, 0, 15.500), 'm'], ['ink', circ(0, 0, 11.500), 'k'], ['glass', circ(0, 0, 10), 'g'], ['#79828e', many(4, i => { const a = i * TAU / 4 + .78; return bar(Math.cos(a) * 13, Math.sin(a) * 13, Math.cos(a) * 28, Math.sin(a) * 28, 5); }), 'm'], ['main', circ(0, 0, 3.400), 'e'], ['#a3abb5', many(8, i => { const a = i * TAU / 8; return circ(Math.cos(a) * 17.700, Math.sin(a) * 17.700, .9); }), 'm']],
+  pCar:[['#383d46', bell(-14, -24, 16, 13) + bell(12, -24, 16, 13), 't'], ['#5d6672', bar(-46, 0, 46, 0, 9) + circ(-44, 0, 7) + circ(44, 0, 7), 'm'], ['dark', box(-34, -23, 68, 46, 7), 'a'], ['light', box(-28, -18, 24, 36, 3) + box(6, -18, 22, 15, 3), 'a'], ['ink', box(6, 1, 22, 17, 2) + slots(-24, -12, 15, 2.200, 0, 5.500, 5), 'k'], ['main', slots(9, 4, 16, 2, 0, 4.200, 3), 'e'], ['accent', slots(-23, -11.500, 13, .9, 0, 5.500, 5), 'e'], ['#7d8692', tube([[-30, 26], [30, 26]], 3) + tube([[-30, 20], [-30, 26]], 2.400) + tube([[30, 20], [30, 26]], 2.400), 't'], ['#a3abb5', rivets(-30, -21, 6.500, 0, 10, .8), 'm']],
+  pHead:[['#383d46', bell(-34, -15, 20, 20) + bell(-34, 15, 20, 20), 't'], ['#23272e', box(-40, -30, 74, 60, 8), 'a'], ['light', 'M-30-26H28L52-14V14L28 26H-30z', 'a'], ['dark', box(-24, -20, 30, 40, 4) + 'M30-16 46-9V9L30 16z', 'a'], ['ink', slots(-19, -14, 20, 2.600, 0, 6.200, 5) + box(12, -20, 15, 40, 2), 'k'], ['main', slots(15, -16, 9, 2, 0, 6, 6) + 'M47-4h5v8h-5z', 'e'], ['#79828e', bar(50, -10, 68, -10, 3.400) + bar(50, 10, 68, 10, 3.400), 't'], ['#a3abb5', rivets(-26, -23.500, 6, 0, 9, .9) + rivets(-26, 23.500, 6, 0, 9, .9), 'm']],
+  pCoil:[['#23272e', box(-30, -28, 60, 56, 5), 'a'], ['#b08a5a', many(6, i => cyl(-25 + i * 8.400, -23, 7.400, 46).replace(/a[\d.]+ [\d.]+/g, 'a3.700 3.700')), 't'], ['dark', box(-34, -7, 68, 14, 2) + box(-34, -32, 68, 7, 2) + box(-34, 25, 68, 7, 2), 'a'], ['#79828e', bar(-32, 0, -52, 0, 6) + circ(-52, 0, 6.500), 'y'], ['main', 'M-28-1.500H28V1.500H-28z', 'e'], ['#a3abb5', rivets(-30, -28.500, 7.500, 0, 9, .8) + rivets(-30, 28.500, 7.500, 0, 9, .8), 'm']],
+  pCore:[['#1c1f25', box(-40, -40, 80, 80, 14), 'a'], ['light', circ(0, 0, 35), 'm'], ['dark', circ(0, 0, 29), 'm'], ['ink', circ(0, 0, 24), 'k'], ['#4c5561', many(8, i => { const a = i * TAU / 8; return bar(Math.cos(a) * 11, Math.sin(a) * 11, Math.cos(a) * 26, Math.sin(a) * 26, 3); }), 'm'], ['main', circ(0, 0, 9), 'e'], ['#a3abb5', many(16, i => { const a = i * TAU / 16; return circ(Math.cos(a) * 32, Math.sin(a) * 32, 1.100); }), 'm']],
+  pShut:[['light', 'M-38-34-28-40H28L38-34V-2H-38z', 'a'], ['dark', box(-30, -32, 26, 24, 3) + box(4, -32, 26, 24, 3), 'a'], ['#a3abb5', rivets(-34, -5, 7.500, 0, 10, 1), 'm'], ['main', 'M-36-2.200H36V-.8H-36z', 'e']]
+};
+/* ---------- the fleet: every class has its own plan, material and job ---------- */
+Object.assign(KIT, {
+  /* swarm drone: a tiny cube with one thruster */
+  swarm:[['#383d46', bell(7, 0, -8, 10), 't'], ['#8c1f24', box(-9, -8, 17, 16, 2.500), 'a'], ['#15171b', box(-12, -4, 7, 8, 1.500) + box(-4, -10.500, 8, 4, 1) + box(-4, 6.500, 8, 4, 1), 'a'], ['main', circ(-9, 0, 2.300), 'e'], ['#b8bec6', bar(2, -8, 4, -14, .8) + rivets(-1, -5, 3, 0, 3, .6) + rivets(-1, 5, 3, 0, 3, .6), 'm']],
+  /* sniper: a coilgun with an engine bolted on */
+  needle:[['#383d46', bell(45, 0, -17, 17), 't'], ['#d8d4c8', 'M-70-1.800H40V1.800H-70z', 't'], ['#5d6672', truss(-30, -8, 62, 16, 7, 1.300), 'm'], ['#d8d4c8', many(6, i => box(-62 + i * 13, -7 - i * .6, 5, 14 + i * 1.200, 1.500)), 'a'], ['#a8552a', many(5, i => box(-56 + i * 13, -4, 5.500, 8, 1)), 't'], ['#d8d4c8', box(18, -13, 26, 14, 4), 'a'], ['#23272e', box(22, 1, 22, 10, 2) + box(-8, -17, 20, 6, 1.500), 'a'], ['ink', box(-5, -15.500, 9, 3, .6) + slots(24, 3, 2, 6, 4, 0, 5), 'k'], ['main', 'M-4-14.500H3V-13.300H-4zM-73-1h3v2h-3z', 'e'], ['accent', slots(-60, -.8, 2, 1.600, 13, 0, 6), 'e'], ['#8a939e', bar(-2, -11, -2, -7, 2) + bar(8, -11, 8, -7, 2) + bar(30, -13, 34, -24, .8) + rivets(21, -10.500, 3.600, 0, 6, .6), 'm']],
+  /* ring ship: a turning habitat ring round a hub */
+  ring:[['#c9ced4', many(16, i => { const a = i * TAU / 16, b = a + TAU / 17.500; return `M${(Math.cos(a) * 44).toFixed(1)} ${(Math.sin(a) * 44).toFixed(1)}L${(Math.cos(b) * 44).toFixed(1)} ${(Math.sin(b) * 44).toFixed(1)}L${(Math.cos(b) * 32).toFixed(1)} ${(Math.sin(b) * 32).toFixed(1)}L${(Math.cos(a) * 32).toFixed(1)} ${(Math.sin(a) * 32).toFixed(1)}z`; }), 'a'], ['#23272e', many(8, i => { const a = i * TAU / 8 + .17; return circ(Math.cos(a) * 38, Math.sin(a) * 38, 4.200); }), 'y'], ['#5d6672', many(4, i => { const a = i * TAU / 4 + .4; return bar(Math.cos(a) * 9, Math.sin(a) * 9, Math.cos(a) * 34, Math.sin(a) * 34, 3.500) + bar(Math.cos(a + .25) * 9, Math.sin(a + .25) * 9, Math.cos(a - .12) * 34, Math.sin(a - .12) * 34, 1.100); }), 'm'], ['#c9ced4', circ(0, 0, 14), 'y'], ['#23272e', circ(0, 0, 8.500), 'm'], ['main', circ(0, 0, 4), 'e'], ['accent', many(16, i => { const a = i * TAU / 16 + .17; return circ(Math.cos(a) * 42, Math.sin(a) * 42, .9); }), 'e']],
+  /* container hauler: cargo clamped to a long spine */
+  hauler:[['#383d46', bell(66, -11, -18, 18) + bell(66, 11, -18, 18), 't'], ['#5d6672', truss(-52, -5, 104, 10, 11, 1.800), 'm'], ['#a3431f', box(-46, -30, 28, 23, 1.500) + box(14, 7, 28, 23, 1.500), 'a'], ['#2f6072', box(-16, -30, 28, 23, 1.500) + box(-46, 7, 28, 23, 1.500), 'a'], ['#b08a2c', box(14, -30, 28, 23, 1.500) + box(-16, 7, 28, 23, 1.500), 'a'], ['#14161a', many(3, i => slots(-43 + i * 30, -27, 1, 17, 3.600, 0, 7)) + many(3, i => slots(-43 + i * 30, 10, 1, 17, 3.600, 0, 7)), 'k'], ['#23272e', box(44, -24, 24, 48, 4), 'a'], ['#8d959f', box(-74, -15, 25, 30, 6), 'a'], ['#23272e', box(-70, -21, 14, 8, 2) + box(-60, 9, 12, 12, 2), 'a'], ['ink', box(-73, -9, 16, 6, 1.200), 'k'], ['main', slots(-71.500, -7.500, 3, 3, 4.600, 0, 3), 'e'], ['accent', slots(49, -17, 13, 1.300, 0, 6, 6), 'e'], ['#8a939e', bar(-64, -21, -64, -33, .9) + bar(-60, -21, -56, -30, .8) + rivets(-44, -5.800, 8, 0, 12, .8) + rivets(-44, 5.800, 8, 0, 12, .8), 'm'], ['#7d8692', tube([[-50, 0], [44, 0]], 2.200), 't']],
+  /* tri-boom: three thrusters on trusses, always turning */
+  spinner:[['#5d6672', many(3, i => { const a = i * TAU / 3; return bar(0, 0, Math.cos(a) * 30, Math.sin(a) * 30, 5) + bar(Math.cos(a + .5) * 9, Math.sin(a + .5) * 9, Math.cos(a) * 28, Math.sin(a) * 28, 1.500) + bar(Math.cos(a - .5) * 9, Math.sin(a - .5) * 9, Math.cos(a) * 28, Math.sin(a) * 28, 1.500); }), 'm'], ['#b0683a', many(3, i => { const a = i * TAU / 3; return circ(Math.cos(a) * 28, Math.sin(a) * 28, 8); }), 'y'], ['#1d2026', many(3, i => { const a = i * TAU / 3; return circ(Math.cos(a) * 28, Math.sin(a) * 28, 4.300); }), 'k'], ['main', many(3, i => { const a = i * TAU / 3; return circ(Math.cos(a) * 28, Math.sin(a) * 28, 2.300); }), 'e'], ['#b0683a', circ(0, 0, 12), 'm'], ['#23272e', circ(0, 0, 8), 'a'], ['accent', circ(0, 0, 3), 'e']],
+  /* foil sphere: a pressure ball in gold insulation, belted with guns */
+  sphere:[['#383d46', bell(20, 0, -15, 20), 't'], ['#c08a2e', circ(0, 0, 23), 'o'], ['#8a5f1c', many(5, i => bar(-16 + i * 7, -17 + Math.abs(i - 2) * 2, -13 + i * 7, 17 - Math.abs(i - 2) * 2, .8)), 'm'], ['#23272e', box(-25, -5, 48, 10, 2), 'a'], ['#79828e', bar(-22, -2.500, -38, -2.500, 2.200) + bar(-22, 2.500, -38, 2.500, 2.200) + bar(-4, -22, -8, -33, 1) + bar(3, -22, 3, -30, .9), 'm'], ['#1d2026', circ(-9, -12, 5.500) + circ(8, 13, 4), 'k'], ['glass', circ(-9, -12, 4.300), 'g'], ['main', slots(-19, -1, 4, 2, 8, 0, 5) + circ(-8.300, -33.500, 1), 'e'], ['#59626f', box(14, -23, 7, 6, 1.200) + box(14, 17, 7, 6, 1.200), 'm']],
+  /* ram: armour in front, all engine behind */
+  ram:[['#383d46', bell(24, -11, -24, 21) + bell(24, 11, -24, 21), 't'], ['#14161a', slots(44, -20, 1.600, 18, 0, 22, 2) + slots(37, -18, 1.300, 14, 0, 22, 2), 'k'], ['#23272e', box(-14, -20, 40, 40, 4), 'a'], ['#c99a1c', 'M-46-7-20-24H-6V24H-20L-46 7z', 'a'], ['#14161a', 'M-36-13.500-29-18-13 24H-20zM-24-21.300-20-24H-14L-6-3V14z', 'k'], ['#8d959f', 'M-52-5-44-9V9L-52 5z', 'a'], ['#7d8692', tube([[-2, -16], [18, -16], [22, -10]], 2.600) + tube([[-2, 16], [18, 16], [22, 10]], 2.600), 't'], ['main', slots(0, -8, 14, 1.800, 0, 5, 4) + 'M-53-1.500h3v3h-3z', 'e'], ['#ff8a3a', slots(23, -15, 2, 8, 0, 22, 2), 'e']],
+  /* spire: a tall gun tower that flies standing up */
+  spire:[['#2e4a3e', box(-9, -58, 22, 112, 4), 'a'], ['#5d6672', truss(12, -50, 9, 98, 1, 1.200) + many(9, i => bar(12, -50 + i * 11, 21, -39 + i * 11, 1.100)), 'm'], ['#79a08c', box(-14, -46, 22, 18, 3) + box(-14, -12, 22, 22, 3) + box(-14, 26, 22, 18, 3), 'a'], ['#23272e', many(5, i => box(-19, -44 + i * 20, 13, 9, 1.500)), 'a'], ['#79828e', many(5, i => bar(-18, -39.500 + i * 20, -32, -39.500 + i * 20, 2.600)), 'm'], ['#383d46', `M-6 54L-9 60L-13 70H17L13 60L10 54z`, 't'], ['ink', box(-10, -8, 13, 5, 1), 'k'], ['main', 'M-9-6.500H1V-4.500H-9z' + many(5, i => `M-34 ${-40.500 + i * 20}h2v2h-2z`), 'e'], ['#8a939e', bar(0, -58, 0, -72, 1.100) + bar(6, -58, 9, -67, .8) + rivets(-6, -54, 4, 0, 4, .7), 'm'], ['accent', slots(8, -40, 1.500, 8, 0, 18, 5), 'e']],
+  /* relay: a dish, a boom and a reactor kept at a distance */
+  relay:[['#5d6672', truss(-14, -4, 50, 8, 6, 1.400), 'm'], ['#bfc5cc', 'M-22-34C-6-22-6 22-22 34L-18 35C2 22 2-22-18-35z', 't'], ['#79828e', bar(-20, -30, -38, 0, 1.300) + bar(-20, 30, -38, 0, 1.300) + bar(-10, 0, -36, 0, 1.600), 'm'], ['#23272e', box(-43, -4, 8, 8, 1.500), 'a'], ['main', circ(-43, 0, 2.200), 'e'], ['#4b3f7a', box(26, -15, 24, 30, 5), 'a'], ['#23272e', box(6, -11, 13, 22, 2) + box(30, -21, 14, 7, 1.500), 'a'], ['#383d46', bell(49, 0, -13, 14), 't'], ['accent', slots(29, -10, 17, 1.400, 0, 4.800, 5) + slots(8, -7, 9, 1.200, 0, 4.500, 4), 'e'], ['#7d8692', tube([[18, -6], [26, -10]], 2) + tube([[18, 6], [26, 10]], 2), 't']],
+  /* missile truck, eight wheels, launcher raised */
+  truck:[['#23272e', many(4, i => circ(-31 + [0, 14, 42, 56][i], 16, 7)), 'y'], ['#8a939e', many(4, i => circ(-31 + [0, 14, 42, 56][i], 16, 2.800)), 'm'], ['dark', box(-42, 3, 80, 9, 2), 'a'], ['light', 'M-46 4V-7L-38-16H-22V4z', 'a'], ['ink', 'M-43-6-37-13H-29V-6z', 'k'], ['main', 'M-41-7.500-37-11.500H-31V-9.800H-36L-39-7.500z', 'e'], ['#5d6672', bar(-6, 3, 8, -20, 3) + bar(26, 3, 14, -14, 3), 'm'], ['#4a5a44', 'M-22-27 26-5 33-20-15-42z', 'a'], ['ink', many(3, i => circ(-15.800 - (i - 1) * 2.200, -33.600 + (i - 1) * 4.700, 1.900)), 'k'], ['#23272e', bar(-10, -39, -16, -25, 2.400) + bar(10, -30, 4, -16, 2.400) + bar(28, -21, 22, -8, 2.400), 'm'], ['accent', 'M20-1H34V.600H20z', 'e'], ['#8a939e', bar(-26, -16, -26, -30, .8), 'm']]
+});
+/* Second pilot's ship: three ball tanks in a cage, an off-centre cabin and twin guns. */
+const shipArt2 = c => [
+  ['#3a3f48', bell(-36, -1, 18, 24), 't'], ['#15171b', slots(-53, -12.500, 1.400, 23, 0, 0, 1) + slots(-48, -10.500, 1.200, 19, 0, 0, 1) + slots(-43, -8, 1, 14, 0, 0, 1), 'k'], ['#383d46', bell(-34, -16, 9, 8) + bell(-34, 14, 9, 8), 't'],
+  ['#23272e', box(-37, -19, 8, 36, 2), 'a'], ['#d3cdbd', circ(-21, -9, 10.500) + circ(-1, -9, 10.500), 'y'], ['#a89f8a', circ(-11, 9, 10.500) + circ(9, 9, 8.500), 'y'], ['#6a7380', truss(-31, -20.500, 47, 6, 6, 1.100) + truss(-31, 15.500, 47, 6, 6, 1.100) + bar(-31, 0, 16, 0, 2.200) + bar(-11, -20, -11, 20, 1.300), 'm'],
+  [c.trim, 'M-23.500-19.300h5v20.600h-5zM-3.500-19.300h5v20.600h-5z', 'm'], ['#4a525e', 'M12-21H28L41-12V2L32 8H12z', 'a'], ['#7f8996', box(15, -17, 12, 8, 1.500) + box(15, 0, 14, 6, 1), 'a'], ['#23272e', box(14, -26, 11, 6, 1.500), 'a'], ['#06080b', 'M29-17 38-10.500V-5H25V-9z', 'k'], [c.shot, 'M30-14 36-9.500V-7H27.500V-8.500z', 'e'],
+  ['#20242b', box(6, 8, 24, 7, 1.500) + box(6, 16, 24, 6, 1.500), 'a'], ['#79828e', bar(28, 11.500, 53, 11.500, 2.600) + bar(28, 19, 48, 19, 2.200), 't'], ['#333943', slots(33, 9.500, 2, 4, 7, 0, 3) + box(50, 9, 5, 5, 1) + slots(33, 17.300, 1.800, 3.400, 6, 0, 3), 'm'], [c.shot, 'M8 10.800H27V12H8zM8 18.500H27V19.600H8zM54 10.500h2v2h-2z', 'e'],
+  ['#8a939e', bar(19, -26, 19, -36, .9) + bar(23, -26, 29, -33, .8) + rivets(14, 6.700, 3, 0, 6, .5), 'm'], ['#7d8692', tube([[-29, 4], [-22, 4], [-20, 20], [6, 20]], 1.300), 't'], [c.trim, box(16, -20, 9, 2.600, .6), 'a'], [c.shot, circ(19, -36.500, 1) + circ(-33, -21, 1), 'e'], ['#ff8a3a', slots(-38, -5, 1.600, 8, 0, 0, 1), 'e']];
+const FLEET_SIZE = {swarm:17, needle:76, ring:48, hauler:88, spinner:40, sphere:40, ram:52, spire:74, relay:64, truck:47};
+/* engine glows: [x, y, size] */
+const JETS = {skiff:[[32, -4, 13], [30, 7, 11]], gunship:[[50, -10, 21], [50, 6, 21]], swarm:[[17, 0, 11]], needle:[[64, 0, 20]], hauler:[[87, -11, 22], [87, 11, 22]], sphere:[[37, 0, 20]], ram:[[52, -11, 26], [52, 11, 26]], relay:[[63, 0, 14]]};
 const shard = (x, w, h, lean, n) => [[0, `M${x - w} 0L${x + lean - w * .35} ${-h * .9}L${x + lean} ${-h}L${x + w * .1} 0z`], [1, `M${x + w * .1} 0L${x + lean} ${-h}L${x + lean + w * .3} ${-h * .82}L${x + w} 0z`]].map(([k, d]) => [k ? 'leaf1' : 'leaf0', d, 'c']).concat(n ? [['leaf2', `M${x} -8L${x + lean * .8 - 1} ${-h * .72}L${x + lean * .8 + 1.5} ${-h * .72}L${x + 3} -8z`, 'e']] : []);
 const mesa = (w, h, r) => { let d = `M${-w} 4`; const L = [], R = []; for (let i = 0; i <= 5; i++) { const y = -h * i / 5, q = w * (1 - i * .1) * (.86 + hash(i, r) * .22); L.push([-q, y]); R.push([q * (.9 + hash(i, r + 9) * .15), y]); if (i < 5) { L.push([-q * .97, y - h * .13]); R.push([q * .93, y - h * .13]); } } for (const [x, y] of L) d += `L${x.toFixed(1)} ${y.toFixed(1)}`; for (const [x, y] of R.reverse()) d += `L${x.toFixed(1)} ${y.toFixed(1)}`; return d + `L${w} 4z`; };
 const shroom = (x, h, w, r) => [['leaf1', `M${x - 9} 4C${x - 5} ${-h * .4} ${x - 8} ${-h * .7} ${x - 5} ${-h}H${x + 5}C${x + 9} ${-h * .7} ${x + 5} ${-h * .4} ${x + 11} 4z`, 'o'], ['ink', `M${x - w * .9} ${-h + 4}C${x - w * .4} ${-h + 16} ${x + w * .4} ${-h + 16} ${x + w * .9} ${-h + 4}z`, 'k'], ['leaf0', `M${x - w} ${-h + 4}C${x - w * 1.05} ${-h - w * .85} ${x + w * 1.05} ${-h - w * .85} ${x + w} ${-h + 4}C${x + w * .5} ${-h + 11} ${x - w * .5} ${-h + 11} ${x - w} ${-h + 4}z`, 'o'],
@@ -677,24 +793,8 @@ const shroom = (x, h, w, r) => [['leaf1', `M${x - 9} 4C${x - 5} ${-h * .4} ${x -
 const columns = (n, w, h, r) => Array.from({length:n}, (_, i) => { const x = (i - n / 2) * w, k = h * (.45 + .55 * Math.sin((i + .5) / n * Math.PI)) * (.8 + hash(i, r) * .35); return [i % 2 ? 'leaf1' : 'leaf0', `M${x} 4V${-k}L${x + w * .5} ${-k - 7}L${x + w} ${-k + 3}V4z`, 'r']; });
 const tower = (x, w, h, r) => { const top = `L${x + w * .25} ${-h + 14}L${x + w * .45} ${-h - 6}L${x + w * .7} ${-h + 20}L${x + w} ${-h + 8}`; let lit = ''; for (let y = 24; y < h - 26; y += 15) for (let u = 7; u < w - 7; u += 11) if (hash(u + r, y) < .3) lit += `M${x + u} ${-y}h4v-6h-4z`; return [['leaf0', `M${x} 4V${-h}${top}V4z`, 'm'], ['leaf1', `M${x + w * .62} 4V${-h + 20}L${x + w * .7} ${-h + 20}L${x + w} ${-h + 8}V4z`, 'm'], ['leaf2', lit || 'M0 0h1v1z', 'e']]; };
 const ART = {
-  ship0:shipArt(SHIP[0]), ship1:shipArt(SHIP[1]),
-  skiff:[['dark', 'M-2-6 10-25 30-29 20-6z', 'a'], ['main', 'M10-25 30-29 29.200-27.200 10.500-23z', 'e'], ['dark', 'M-4 5-24 18-30 16-14 3z', 'a'], ['light', 'M-34 1-10-8 14-9 24-3 14 5-8 6z', 'a'], ['dark', 'M-10-8 14-9 18-6-4-1-22-1z', 'a'], ['ink', 'M4-3 24-4 26 4 8 4z', 'k'], ['main', 'M-28 .600-12-3.200-11-1.200-26 2zM10-1h12v1.300H10zM10 1.500h12v1.300H10z', 'e']],
-  dart:[['dark', 'M4-4-16-16-9-3zM4 4-16 16-9 3z', 'm'], ['light', 'M26 0 4-6-14-5-10 0-14 5 4 6z', 'm'], ['ink', 'M10-2 0-3V3L10 2z', 'k'], ['accent', 'M8-1H-6V1H8z', 'e'], ['main', 'M-14-4h3v8h-3z', 'e']],
-  gunship:[['dark', 'M6-14 22-38 34-38 32-12z', 'a'], ['main', 'M22-38 34-38 33.900-36.200 21-36.200z', 'e'], ['dark', 'M-30 9 30 8 22 24-20 25z', 'a'], ['light', 'M-48 3-32-10-6-17 18-15 36-19 44-6 41 11 20 16-26 15z', 'a'], ['dark', 'M-32-10-6-17 2-15-8-2-36-1z', 'a'], ['ink', 'M-40 1-30-5-8-6-12 1zM10-9 36-11 38 7 12 8z', 'k'], ['accent', 'M-36-.600-29-3.800-12-4.400-14-2z', 'e'], ['main', 'M14-6H36V-4H14zM14-1H37V1H14zM14 4H37V6H14z', 'e'], ['dark', 'M-46 15H-8V21H-46z', 'a'], ['main', 'M-48 16.500h4v3h-4z', 'e'], ['ink', 'M40-8h7v15h-7z', 'k']],
-  turret:[['dark', 'M-27 18-17-3H17L27 18z', 'm'], ['light', 'M-15 1C-15-19 15-19 15 1z', 'm'], ['main', 'M-9-3H9v2.400H-9zM-19 9H19v2H-19z', 'e']],
-  rock:[['rock', 'M-10-35 6-30 17-33 24-20 35-12 30 2 32 17 18 24 10 35-4 29-19 31-26 18-36 9-29-4-31-19-18-24z', 'r']],
-  pod:[['dark', 'M-19 0-10-16H10L19 0 10 16H-10z', 'c'], ['light', 'M-13 0-7-11H7L13 0 7 11H-7z', 'c'], ['main', 'M-4.500 0a4.500 4.500 0 1 0 9 0 4.500 4.500 0 1 0-9 0', 'e']],
-  spore:[['leaf1', 'M-16 0-10-5-13-12-5-10 0-17 5-10 13-12 10-5 16 0 10 5 13 12 5 10 0 17-5 10-13 12-10 5z', 'o'], ['main', 'M-6 0a6 6 0 1 0 12 0 6 6 0 1 0-12 0', 'e']],
-  stinger:[['dark', 'M-34 26-54 60-46 62-20 32zM0 32-10 66-1 66 16 32zM34 28 46 62 54 58 50 22z', 'm'], ['light', 'M-74 12C-70-18-32-36 10-36L52-28 78-6 68 22 22 34-42 32z', 'm'], ['dark', 'M-46-22-18-32-10 28-40 28zM12-34 34-31 42 26 20 31z', 'm'], ['dark', 'M-104 6-74-16-58 20-82 30z', 'm'], ['ink', 'M-98 5-76-8-70 4-88 12z', 'k'], ['main', 'M-94 5-78-4-75 1-88 8z', 'e'], ['accent', 'M-6-12H8V-9H-6zM-6-2H8V1H-6zM-6 8H8v3H-6zM48-14H62v3H48zM48-4H64v3H48z', 'e']],
-  sting:[['dark', 'M-14-10 6-12 14 0 6 12-14 10z', 'm'], ['main', 'M8-5 34 0 8 5z', 'e']],
-  seg:[['dark', 'M-6-34H6L10-20-10-20zM-6 34H6L10 20H-10z', 'm'], ['light', 'M-26 0a26 26 0 1 0 52 0 26 26 0 1 0-52 0', 'o'], ['dark', 'M-13 0a13 13 0 1 0 26 0 13 13 0 1 0-26 0', 'm'], ['main', 'M-6 0a6 6 0 1 0 12 0 6 6 0 1 0-12 0', 'e']],
-  claw:[['dark', 'M-24-14C-30 14-16 34-8 42-9 22-7 12 0 8 7 12 9 22 8 42 16 34 30 14 24-14L12-26H-12z', 'm'], ['light', 'M-17-12C-21 6-15 20-12 27-12 11-6 1 0-1 6 1 12 11 12 27 15 20 21 6 17-12L9-20H-9z', 'm'], ['main', 'M-8-13H8v3H-8z', 'e']],
-  carrier:[['dark', 'M6-22 16-66 44-72 66-24zM-60-18-52-34-24-36-18-20z', 'm'], ['dark', 'M-96 22 104 20 74 48-64 46z', 'm'], ['light', 'M-146 8-116-14-24-24 60-26 134-16 148 4 132 26 40 34-92 32z', 'm'], ['dark', 'M-110-8-30-17V-6L-116 2zM70-20 124-13 132-2 70-6z', 'm'], ['ink', 'M22-60 42-64 48-48 20-46zM146-10h6v24h-6zM-140 8-122-4-118 8-128 12z', 'k'], ['glass', 'M25-57 40-60 44-51 24-49z', 'g'], ['main', 'M-100 14H110v3H-100zM-136 8-123 0-121 6-129 9z', 'e'], ['accent', 'M-80 24h12v7h-12zM-44 25h12v7h-12zM-8 26H4v7H-8zM28 26h12v7H28zM20-38H54v2.400H20z', 'e']],
-  medusa:[['leaf1', 'M-66 6C-50 34-20 22 0 34 20 22 50 34 66 6z', 'o'], ['light', 'M-80 8C-84-74 84-74 80 8 56 20-56 20-80 8z', 'o'], ['ink', 'M-52-8C-40-44 40-44 52-8 30 2-30 2-52-8z', 'k'], ['glass', 'M-46-10C-36-38 36-38 46-10 28-3-28-3-46-10z', 'g'], ['main', 'M-72 4C-50 14 50 14 72 4L70 8C50 18-50 18-70 8z', 'e'], ['accent', 'M-8-18a8 8 0 1 0 16 0 8 8 0 1 0-16 0', 'e']],
-  prism:[['leaf0', 'M0-94-46-12H0z', 'c'], ['leaf1', 'M0-94 46-12H0z', 'c'], ['leaf1', 'M0 94-46 12H0z', 'c'], ['leaf0', 'M0 94 46 12H0z', 'c'], ['dark', 'M-62-14H62L74 0 62 14H-62L-74 0z', 'm'], ['light', 'M-34-22H34L44 0 34 22H-34L-44 0z', 'm'], ['ink', 'M-17 0a17 17 0 1 0 34 0 17 17 0 1 0-34 0', 'k'], ['main', 'M-62-2H-46V2H-62zM46-2H62V2H46zM-1.200-80H1.200V-24H-1.200zM-1.200 24H1.200V80H-1.200z', 'e']],
-  serpent:[['dark', 'M-24-16-46-34-14-26zM-24 16-46 34-14 26z', 'm'], ['light', 'M-34 0C-32-26 4-28 42-9V9C4 28-32 26-34 0z', 'm'], ['dark', 'M-26-7H10V7H-26z', 'm'], ['ink', 'M4-19 24-12 20-5 6-8zM4 19 24 12 20 5 6 8zM30-4H42V4H30z', 'k'], ['accent', 'M8-15 20-11 18-8 9-10zM8 15 20 11 18 8 9 10z', 'e'], ['main', 'M-24-1.200H8V1.200H-24z', 'e']],
-  colossus:[['dark', 'M-20-78-34-112-4-92zM30-84 48-118 56-70z', 'm'], ['light', 'M-66-34C-58-90 46-100 72-46L80 36 52 88-8 100-50 74-64 20z', 'm'], ['dark', 'M-62-40C-50-74 20-82 48-54L30-30-66-20z', 'm'], ['ink', 'M-64-16 20-22 12 6-62 8z', 'k'], ['dark', 'M-52 26 24 22 18 72-10 84-44 66z', 'm'], ['main', 'M-54-10-24-12-28 0-54 1zM-12-13 8-14 4-3-12-1z', 'e'], ['accent', 'M-40 38H14v3H-40zM-38 48H12v3H-38zM-34 58H10v3H-34z', 'e'], ['dark', 'M40-20 70-10 66 40 44 46z', 'm']],
-  fist:[['dark', 'M10-16 40-12 40 14 10 18z', 'm'], ['light', 'M-30-18-8-28 18-22 20 22-8 28-28 18z', 'm'], ['dark', 'M-34-16-14-20-14-9-36-7zM-37-5-14-7V4L-37 5zM-35 7-14 6V18L-30 17z', 'm'], ['main', 'M24-4H38v4H24z', 'e']]
+  ship0:shipArt(SHIP[0]), ship1:shipArt2(SHIP[1]), ...KIT,
+  rock:[['rock', 'M-10-35 6-30 17-33 24-20 35-12 30 2 32 17 18 24 10 35-4 29-19 31-26 18-36 9-29-4-31-19-18-24z', 'r']]
 };
 const GROW = {                                                    // what grows on each planet: three shapes per kind
   mesa:() => [[['leaf0', mesa(62, 170, 1), 'r']], [['leaf0', 'M-104 4-98-60-90-118-60-150 10-156 70-146 96-112 100-50 108 4H58L52-50 36-88 4-104-28-92-46-52-52 4z', 'r']], [['leaf1', mesa(30, 215, 4), 'r'], ['leaf0', 'M10 4 14-70 40-84 62-66 68 4z', 'r']]],
@@ -704,8 +804,8 @@ const GROW = {                                                    // what grows 
   basalt:() => [[...columns(9, 17, 165, 2), ['leaf2', 'M-30 0-26-40-32-64-28-66-21-40-25 0zM26 0 30-52 24-84 28-86 35-52 31 0z', 'e']], [...columns(6, 19, 120, 7)], [...columns(5, 16, 205, 5), ['leaf2', 'M-6 0-3-60-9-110-5-112 2-60-1 0z', 'e']]],
   ruin:() => [[...tower(-30, 60, 190, 3), ...tower(38, 40, 96, 8)], [...tower(-74, 44, 120, 12), ...tower(-18, 52, 150, 17), ...tower(44, 40, 84, 21)], [...tower(-22, 44, 225, 30), ['leaf0', 'M-96 4C-96-70-22-84-14-40V4z', 'm']]]
 };
-const PATHS = {}, EXT = {ship0:56, ship1:56, skiff:38, dart:30, gunship:52, turret:32, rock:40, pod:22, spore:20, stinger:110, sting:38, seg:38, claw:46, carrier:156, medusa:90, prism:98, serpent:50, colossus:122, fist:46}, BASE = {};
-const TURNS = {rock:20, dart:20, pod:16, serpent:24, seg:16, sting:16};       // sprites that spin are lit for this many headings
+const PATHS = {}, EXT = {ship0:56, ship1:56, skiff:40, dart:30, gunship:54, mine:21, tank:46, barrel:51, rock:40, bBlock:70, bGantry:116, bEngine:52, bSlab:62, bRing:132, pGun:64, pSilo:42, pTank:46, pSaw:72, pNozzle:50, pLens:30, pCar:52, pHead:70, pCoil:60, pCore:42, pShut:42, ...FLEET_SIZE}, BASE = {};
+const TURNS = {rock:20, dart:20, barrel:24, pSaw:18, bRing:18, pLens:12, spinner:18, ring:16, pCar:20, pHead:20};       // sprites that spin are lit for this many headings
 const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
 function hash(x, y){ let n = Math.imul(x, 374761393) + Math.imul(y, 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; }
 function vnoise(x, y, wrap = 1e6){ const X = Math.floor(x), Y = Math.floor(y), a0 = (X % wrap + wrap) % wrap, a1 = (a0 + 1) % wrap; let u = x - X, v = y - Y; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v); const a = hash(a0, Y), b = hash(a1, Y), c = hash(a0, Y + 1), d = hash(a1, Y + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }     // wraps sideways only
@@ -714,7 +814,7 @@ for (const k in GROW) GROW[k]().forEach((a, i) => { ART[k + i] = a; EXT[k + i] =
 for (const k in ART) PATHS[k] = ART[k].map(a => P(a[1]));
 
 const reliefs = {}, lights = {}, sprites = {};
-const resolution = n => BASE[n] ? 1.25 : EXT[n] > 60 ? 1.8 : 3.2;
+const resolution = n => BASE[n] ? 1.25 : n.startsWith('ship') ? 4 : EXT[n] > 100 ? 1.5 : EXT[n] > 60 ? 2 : 3.2;
 function eachPart(x, name, fn){ const q = resolution(name), e = EXT[name]; x.save(); x.scale(q, q); x.translate(e, BASE[name] ? 2 * e - 4 : e); ART[name].forEach((a, i) => fn(a, PATHS[name][i], i)); x.restore(); }
 function* carve(name){                                            // outline -> height map -> surface directions
   if (reliefs[name]) return;
@@ -725,7 +825,7 @@ function* carve(name){                                            // outline -> 
     for (let k = 0; k < D.length; k++) D[k] = px[k * 4 + 3] > 127 ? 1e4 : 0;
     for (let y = 1; y < N - 1; y++) for (let u = 1, k = y * N + 1; u < N - 1; u++, k++) if (D[k]) D[k] = Math.min(D[k], D[k - 1] + 1, D[k - N] + 1, D[k - N - 1] + 1.41, D[k - N + 1] + 1.41);
     for (let y = N - 2; y > 0; y--) for (let u = N - 2, k = y * N + u; u > 0; u--, k--) if (D[k]) D[k] = Math.min(D[k], D[k + 1] + 1, D[k + N] + 1, D[k + N + 1] + 1.41, D[k + N - 1] + 1.41);
-    const [bevel, amp] = {g:[9, 6], r:[16, 9], m:[5.5, 3.6], o:[30, 21], c:[3, 2.4], k:[2, -2.5], e:[2, .5], a:[2.4, 1.9]}[m].map(v => v * q), code = 'mgerkoca'.indexOf(m) + 1;
+    const [bevel, amp] = {g:[9, 6], r:[16, 9], m:[5.5, 3.6], o:[30, 21], c:[3, 2.4], k:[2, -2.5], e:[2, .5], a:[2, 1.7], t:[3.4, 3.4], y:[8, 8]}[m].map(v => v * q), code = 'mgerkocaty'.indexOf(m) + 1;
     for (let y = 0, k = 0; y < N; y++) for (let u = 0; u < N; u++, k++) if (D[k] > 0) {
       const t = Math.min(1, D[k] / bevel); let h = Math.sqrt(t * (2 - t)) * amp + i * .55 * q; const X = u / q, Y = y / q;
       if (m === 'm') { if (t > .6) { const row = Math.floor(Y / 23), a = Y % 23, b = (X + hash(row, i) * 30) % 37; if (a < .45 || b < .45) h -= .45 * q; } h += (vnoise(X / 3, Y / 14) - .5) * .22 * q; }
@@ -749,7 +849,7 @@ function lit(name, frame){                                       // light and sh
   for (let k = 0; k < mat.length; k++) {
     const m = mat[k]; if (!m || m === 3) continue;
     const s = 1 / Math.sqrt(nx[k] * nx[k] + ny[k] * ny[k] + 1), X = nx[k] * s, Y = ny[k] * s, dif = Math.max(0, X * lx + Y * ly + s * lz), sp = Math.max(0, X * hx + Y * hy + s * hz), rim = Math.max(0, X * rx + Y * ry);
-    let l = .17 + dif * 1.12 + rim * .45; l += m === 2 ? sp ** 34 * 1.6 : m === 1 ? sp ** 30 * 1.05 : m === 6 ? sp ** 18 * .5 : m === 7 ? .12 + sp ** 60 * 1.3 : m === 8 ? .06 + sp ** 26 * 1.5 + rim * .35 : 0; if (m === 5) l = l * .6 + .1;
+    let l = .17 + dif * 1.12 + rim * .45; l += m === 2 ? sp ** 34 * 1.6 : m === 1 ? sp ** 30 * 1.05 : m === 6 ? sp ** 18 * .5 : m === 7 ? .12 + sp ** 60 * 1.3 : m === 8 ? .06 + sp ** 26 * 1.5 + rim * .35 : m > 8 ? sp ** 24 * 1.1 : 0; if (m === 5) l = l * .6 + .1;
     const w = l > 1; px[k * 4] = px[k * 4 + 1] = px[k * 4 + 2] = w ? 255 : 0; px[k * 4 + 3] = 255 * Math.min(1, w ? (l - 1) * .75 : 1 - l);
   }
   x.putImageData(im, 0, 0); return lights[id] = c;
@@ -765,9 +865,15 @@ function paint(c, name, frame, th){
   return c;
 }
 function sprite(name, frame = 0){ const id = name + '/' + frame, key = name.startsWith('ship') ? 'x' : stamp, old = sprites[id]; if (old && old.key === key) return old.c; const c = paint(old ? old.c : canvas(relief(name).N), name, frame, T); sprites[id] = {c, key}; return c; }
-function art(name, x, y, rot = 0, k = 1, white = false, ky = 1){
+function wreck(name, frame){                                         // a part after it has been destroyed: burnt black, with holes torn in it
+  const id = name + '!' + frame, old = sprites[id]; if (old && old.key === stamp) return old.c;
+  const s = sprite(name, frame), c = canvas(s.width), x = c.getContext('2d'), n = c.width; x.drawImage(s, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(9,8,10,.8)'; x.fillRect(0, 0, n, n);
+  for (let i = 0; i < 9; i++) x.drawImage(glowOf('#ff5a1c'), hash(i, 5) * n * .8, hash(i, 9) * n * .8, n * .1, n * .1); x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';
+  for (let i = 0; i < 7; i++) { const a = (.12 + hash(i, 21) * .76) * n, b = (.12 + hash(i, 33) * .76) * n, q = (.03 + hash(i, 44) * .075) * n; x.beginPath(); for (let j = 0; j < 9; j++) { const w = q * (.45 + hash(i, j + 50) * .9), u = j / 9 * TAU; x.lineTo(a + Math.cos(u) * w, b + Math.sin(u) * w); } x.fill(); } sprites[id] = {c, key:stamp}; return c;
+}
+function art(name, x, y, rot = 0, k = 1, white = false, ky = 1, dead = false){
   if (name === 'pebble') name = 'rock';
-  const n = TURNS[name] || 1, c = sprite(name, n > 1 ? ((Math.round(rot / TAU * n) % n) + n) % n : 0), e = EXT[name];
+  const n = TURNS[name] || 1, fr = n > 1 ? ((Math.round(rot / TAU * n) % n) + n) % n : 0, c = dead ? wreck(name, fr) : sprite(name, fr), e = EXT[name];
   g.save(); g.translate(x, y); g.rotate(rot); g.scale(k, k * ky); g.drawImage(c, -e, -e, 2 * e, 2 * e);
   if (white) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .75; g.drawImage(c, -e, -e, 2 * e, 2 * e); } g.restore();
 }
@@ -842,7 +948,7 @@ function* skyOf(p, i){
 }
 const scenes = {};
 function* build(i){
-  const p = PLANETS[i], s = scenes[i] = {busy:true}, r = dice(i * 13 + 4), shapes = [0, 1, 2].map(k => p.grow + k); s.sky = yield* skyOf(p, i); s.cloud = mistOf(p.cloud); s.haze = mistOf(p.fog); yield;
+  const p = PLANETS[i], s = scenes[i] = {busy:true}, r = dice(i * 13 + 4), shapes = [0, 1, 2].map(k => p.grow + k); s.sky = yield* skyOf(p, i); s.cloud = mistOf(p.cloud); s.haze = mistOf(p.fog); s.fogbank = mistOf(mix(p.fog, '#ffffff', .38)); s.dust = mistOf(DUST[i]); yield; s.deck = yield* cloudDeck(p, i);
   for (const n of shapes) yield* carve(n);
   s.far = canvas(FAR, 330);                                       // three ridges, each closer one darker and clearer
   for (let k = 0; k < 3; k++) { const f = skyline(FAR, 3 + k, i * 17 + k * 5, p.peak > .7), h = [300, 215, 135][k] * (.45 + p.peak * .5), hz = mix(p.fog, p.sky[3], .4); yield* land(s.far, {w:FAR, q:1, top:x => f(x) * h, on:p.far[0], off:p.far[1], k:40 + k * 12, rough:.9, strata:p.strata, snow:p.snow && .7, fogTop:[.62, .42, .24][k], fogLow:[.95, .85, .7][k], fog:hz, seed:i * 40 + k * 11}); }
@@ -854,7 +960,10 @@ function* build(i){
   for (let u = r(0, 200); u < NEAR; u += r(150, 420)) { plant(s.near, Q, NEAR, shapes[Math.floor(r(0, 3))], p, u, 190 - ground(u) + 5, r(.16, .36), p.near[1], .12); yield; }
   yield* land(s.near, {w:NEAR, q:Q, top:ground, on:p.near[0], off:p.near[1], k:44, wide:5.5, rough:1.3, strata:p.strata * .6, snow:p.snow && .16, lava:p.lava, fogTop:0, fogLow:0, fog:p.fog, seed:i * 40 + 70, edge:1.3});
   s.front = canvas(300, 26); const z = s.front.getContext('2d'), fr = skyline(1800, 12, i * 3 + 2, 0); z.fillStyle = mix(p.near[1], '#000000', .6); z.beginPath(); z.moveTo(0, 26); for (let u = 0; u <= 300; u++) z.lineTo(u, 26 - fr(u * 6) * 11 - (vnoise(u / 300 * 90, i + 3, 90) > .72 ? 5 : 0)); z.lineTo(300, 26); z.fill();
-  s.busy = false; s.done = true;
+  s.done = true;                                                  // from here on the planet can be shown; the machines follow
+  const crew = [...new Set([...Object.values(FLEETS[i]), 'turret', 'barrel', 'dart', 'mine', 'rock', 'ram', 'ship0', 'ship1', ...BOSSES[i].frame.map(f => f[0]), ...BOSSES[i].parts().map(q => q.art), 'pShut'])].map(n => n === 'turret' ? 'tank' : n);
+  for (const n of crew) { yield* carve(n); yield; for (let k = 0; k < (TURNS[n] || 1); k++) { lit(n, k); yield; } }
+  s.busy = false;
 }
 /* Heavy drawing is sliced into short steps and spread over many frames. */
 const jobs = [];
@@ -868,54 +977,140 @@ function backdrop(w, h, d, t){
   const s = scene(), k = Math.max(w / 1800, h / 640), look = G.ships[0] && G.state !== 'menu' ? (G.ships[0].y / H - .45) * 16 : 0;      // the view tilts slightly with the ship
   g.drawImage(s.sky, (w - 1800 * k) / 2 - Math.sin(d / 9000) * (1800 * k - w) * .4, h - 640 * k, 1800 * k, 700 * k);
   g.globalAlpha = .5; strip(s.cloud, 2100, w, h * .1, 190, d * .035 + t * 5); g.globalAlpha = .75; strip(s.cloud, 1500, w, h - 400, 170, d * .07 + 300 + t * 3);
-  g.globalAlpha = 1; strip(s.far, FAR, w, h - 372 - look * .3, 330, d * .12);
+  g.globalAlpha = 1; skyWeather(s, w, h, d, t); strip(s.far, FAR, w, h - 372 - look * .3, 330, d * .12);
   g.fillStyle = T.fog; g.globalAlpha = .28; g.fillRect(0, h - 44, w, 44); g.globalAlpha = .6; strip(s.haze, 1700, w, h - 210 - look * .5, 150, d * .2 + t * 8);
-  if (T.storm) { const b = Math.sin(t * .9) + Math.sin(t * 2.3 + 1) + Math.sin(t * 5.1); if (b > 2.45 && !calm) { g.globalAlpha = (b - 2.45) * .5; g.fillStyle = '#e8f6ff'; g.fillRect(0, 0, w, h); } }
+  g.globalAlpha = 1; lightning(w, h);
   g.globalAlpha = 1; strip(s.mid, MID, w, h - 446 - look * .6, 430, d * .38);
-  g.globalAlpha = .5; strip(s.haze, 1300, w, h - 135 - look * .8, 100, d * .55 + t * 14); g.globalAlpha = 1;
+  g.globalAlpha = .5; strip(s.haze, 1300, w, h - 135 - look * .8, 100, d * .55 + t * 14); midWeather(s, w, h, d, t);
 }
-function ground(w, h, d){ const s = scene(); strip(s.near, NEAR, w, h - 190, 190, d); }
+function ground(w, h, d){ const s = scene(); strip(s.near, NEAR, w, h - 190, 190, d); flashLight(w, h); }
 function front(w, h, d, t){
   const s = scene(), a = T.air; g.globalAlpha = .92; strip(s.front, 1800, w, h - 34, 78, d * 1.9); g.globalAlpha = 1;
+  frontWeather(s, w, h, d, t);
   g.globalCompositeOperation = a.glow ? 'lighter' : 'source-over'; g.fillStyle = a.c; g.strokeStyle = a.c;
-  if (a.rain) { g.globalAlpha = .3; g.lineWidth = 1.1; g.beginPath(); }
-  for (let i = 0; i < a.n * (calm ? .3 : 1); i++) { const m = motes[i], x = (((m.x * (w + 80) + t * a.vx * m.z - d * .5 * m.z) % (w + 80)) + w + 80) % (w + 80) - 40, y = (((m.y * (h + 40) + t * a.vy * m.z + (a.rain ? 0 : Math.sin(t * 1.3 + i) * 12)) % (h + 40)) + h + 40) % (h + 40) - 20;
-    if (a.rain) { g.moveTo(x, y); g.lineTo(x - 11 * m.z, y + 27 * m.z); } else if (a.glow) glow(x, y, a.r * 3.4 * m.z, a.c, .55 + .35 * Math.sin(t * 3 + i)); else { g.globalAlpha = .3 + m.z * .4; g.fillRect(x, y, a.r * m.z * (a.vx < -200 ? 5 : 1.6), a.r * m.z); } }
-  if (a.rain) g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < a.n * (calm ? .3 : 1); i++) { const m = motes[i], x = (((m.x * (w + 80) + t * a.vx * m.z - d * .5 * m.z) % (w + 80)) + w + 80) % (w + 80) - 40, y = (((m.y * (h + 40) + t * a.vy * m.z + Math.sin(t * 1.3 + i) * 12) % (h + 40)) + h + 40) % (h + 40) - 20;
+    if (a.glow) glow(x, y, a.r * 3.4 * m.z, a.c, .55 + .35 * Math.sin(t * 3 + i)); else { g.globalAlpha = .3 + m.z * .4; g.fillRect(x, y, a.r * m.z * (a.vx < -200 ? 5 : 1.6), a.r * m.z); } }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- weather ----------
+   A condition is a set of strengths from 0 to 1. The sky drifts from one to the next, so storms build up and clear.
+   wind is negative against the flight. It pushes ships, rain, snow, dust and fog alike. */
+const CONDITIONS = {
+  clear:{label:'Clear'}, haze:{label:'Haze', haze:.8}, fog:{label:'Fog bank', fog:1, haze:.55, dark:.06}, overcast:{label:'Overcast', cloud:.95, haze:.2, dark:.2, wind:-.25},
+  rain:{label:'Rain', cloud:.85, rain:.6, haze:.3, dark:.26, wind:-.35}, storm:{label:'Thunderstorm', cloud:1, rain:1, storm:1, haze:.25, dark:.46, wind:-.85},
+  wind:{label:'High wind', wind:-1, dust:.35, cloud:.3}, dust:{label:'Dust storm', dust:1, haze:.75, dark:.14, wind:-1}, dry:{label:'Dry lightning', cloud:1, storm:.9, dust:.3, dark:.42, wind:-.6},
+  snow:{label:'Snow', snow:.6, cloud:.55, haze:.25, dark:.08, wind:-.2}, blizzard:{label:'Blizzard', snow:1, fog:.65, haze:.6, cloud:.8, dark:.14, wind:-1}, ash:{label:'Ash fall', snow:.8, haze:.6, cloud:.6, dark:.22, wind:-.3}
+};
+const FORECAST = [                                                // one entry per wave, the last one for the guardian
+  ['clear', 'haze', 'wind', 'dust', 'dust', 'overcast', 'dry', 'dry'],
+  ['clear', 'overcast', 'snow', 'wind', 'blizzard', 'fog', 'snow', 'blizzard'],
+  ['fog', 'haze', 'overcast', 'rain', 'storm', 'rain', 'fog', 'storm'],
+  ['clear', 'haze', 'wind', 'overcast', 'dry', 'fog', 'clear', 'dry'],
+  ['haze', 'ash', 'wind', 'dry', 'ash', 'dust', 'haze', 'dry'],
+  ['rain', 'fog', 'overcast', 'storm', 'rain', 'fog', 'storm', 'storm']
+];
+const FLAKE = ['#e9c39a', '#ffffff', '#e6f2a0', '#ffd6f4', '#a79a94', '#dfe9ee'], DUST = ['#c9774a', '#dfeef4', '#9fae62', '#c98ac0', '#5a3a30', '#8d9a98'];
+const KEYS = ['haze', 'fog', 'cloud', 'rain', 'snow', 'dust', 'wind', 'storm', 'dark'];
+const WX = {name:'clear', gust:0, drift:0, flash:0, next:3, bolts:[], t:0}; for (const k of KEYS) WX[k] = 0;
+function weather(dt){
+  const list = FORECAST[TI], i = G.state === 'menu' ? Math.floor(G.time / 13) % list.length : clamp(G.wave - 1, 0, list.length - 1), aim = CONDITIONS[WX.name = list[i]], slow = G.state === 'menu' ? .3 : .22; WX.t += dt;
+  for (const k of KEYS) { const v = aim[k] || 0; WX[k] += clamp(v - WX[k], -slow * dt, slow * dt); }
+  WX.gust = WX.wind * (.62 + .38 * Math.sin(WX.t * .83) + .22 * Math.sin(WX.t * 2.9 + 1)); WX.drift += WX.gust * dt; WX.flash = Math.max(0, WX.flash - dt * 3.2);
+  if (WX.storm > .35 && (WX.next -= dt) < 0) { WX.next = rnd(2.4, 6.5) / WX.storm; strikeSky(); }
+  for (const b of WX.bolts) b.t += dt; WX.bolts = WX.bolts.filter(b => b.t < b.life);
+}
+function strikeSky(){                                              // a branching bolt somewhere behind the action
+  const near = Math.random() ** 1.4, x = rnd(.08, .92), lines = [], y0 = .16, y1 = .62 + near * .2;
+  const grow = (x, y, len, w, dir) => { const p = [[x, y]]; const n = Math.ceil(len / .028); for (let i = 0; i < n; i++) { x += rnd(-.011, .011) + dir * .006; y += .028 * rnd(.7, 1.3); p.push([x, y]); if (w > .3 && Math.random() < .2) grow(x, y, len * rnd(.15, .42) * (1 - i / n), w * .45, Math.random() < .5 ? -1.8 : 1.8); if (y > y1) break; } lines.push([p, w]); };
+  grow(x, y0, y1 - y0, 1, 0); WX.bolts.push({x, y1, near, lines, t:0, life:rnd(.3, .55), beats:rnd(0, 9)}); WX.flash = calm ? .12 : .35 + near * .4; sfx.sky(x * W, near);
+}
+let ambience = null;
+function air(){                                                    // looping rain and wind beds
+  if (!ac || !bus) return;
+  if (!ambience || ambience.ctx !== ac) { const bed = (type, f, q) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = bus.noise; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; v.gain.value = 0; s.connect(b).connect(v).connect(bus.fx); s.start(); return {b, v}; }; ambience = {ctx:ac, rain:bed('highpass', 2600, .4), low:bed('lowpass', 420, .5), wind:bed('bandpass', 420, 2.4)}; }
+  const on = G.state === 'play' ? 1 : G.state === 'pause' ? 0 : .5, t = ac.currentTime, g1 = Math.abs(WX.gust), set = (p, v) => p.setTargetAtTime(v, t, .25);
+  set(ambience.rain.v.gain, on * WX.rain * .085); set(ambience.low.v.gain, on * (WX.rain * .13 + WX.dust * .1)); set(ambience.wind.v.gain, on * g1 * .3); set(ambience.wind.b.frequency, 260 + g1 * 520 + Math.sin(WX.t * 1.7) * 90);
+}
+/* storm clouds: heaped noise with a lit top and a ragged, dark base */
+function* cloudDeck(p, i){
+  const w = 1024, h = 240, c = canvas(w, h), x = c.getContext('2d'), A = hex(mix(mix(p.sky[2], '#aab0ba', .5), p.sky[3], .25)), B = hex(mix(p.sky[0], '#15181f', .6)), n = (u, v) => vnoise(u / 128, v / 74 + i * 9, 8) * .46 + vnoise(u / 64, v / 38 + 40, 16) * .27 + vnoise(u / 32, v / 20 + 7, 32) * .15 + vnoise(u / 16, v / 11, 64) * .08 + vnoise(u / 8, v / 6, 128) * .04;
+  for (let y0 = 0; y0 < h; y0 += 8) { const im = x.createImageData(w, 8), px = im.data; for (let y = 0; y < 8; y++) for (let u = 0; u < w; u++) { const v = y0 + y, a = n(u, v), e = v / h, o = (y * w + u) * 4, l = clamp(.42 + (a - n(u - 5, v - 7)) * 7 - e * .32, 0, 1); for (let j = 0; j < 3; j++) px[o + j] = B[j] + (A[j] - B[j]) * l; px[o + 3] = 255 * clamp((a * 1.9 + (1 - e) * 1.05 - 1.12) * 3.2, 0, 1) * clamp((1 - e) * 3.4, 0, 1); } x.putImageData(im, 0, y0); yield; }
+  return c;
+}
+function skyWeather(s, w, h, d, t){                                // behind the mountains: cloud deck and gloom
+  if (WX.cloud > .02) { g.globalAlpha = WX.cloud; strip(s.deck, 2300, w, -56, h * .56, d * .05 + t * 9 - WX.drift * 60); g.globalAlpha = WX.cloud * .85; strip(s.deck, 1650, w, -96, h * .43, d * .11 + 700 + t * 15 - WX.drift * 110); }
+  if (WX.dark > .01) { g.globalAlpha = WX.dark * .4; g.fillStyle = mix(T.sky[0], '#0b0f18', .55); g.fillRect(0, 0, w, h); }
+  g.globalAlpha = 1;
+}
+function lightning(w, h){
+  if (!WX.bolts.length && WX.flash < .01) return; g.globalCompositeOperation = 'lighter';
+  for (const b of WX.bolts) {
+    const beat = calm ? 1 - b.t / b.life : clamp((1 - b.t / b.life) * (.55 + .45 * Math.sin(b.t * 38 + b.beats)), 0, 1), X = b.x * w; glow(X, h * .17, 420 + b.near * 260, '#b9cdff', beat * .75); glow(X, h * b.y1, 150, '#cfdcff', beat * .4);
+    g.lineJoin = 'round'; for (const [c, k, a] of [['#6f8dff', 13, .16], ['#a9bfff', 5, .5], ['#ffffff', 1.9, 1]]) { g.strokeStyle = c; g.globalAlpha = beat * a * (.5 + b.near * .5); for (const [p, q] of b.lines) { g.lineWidth = k * q * (.6 + b.near * .8); g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x * w, y * h) : g.moveTo(x * w, y * h)); g.stroke(); } }
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+function midWeather(s, w, h, d, t){                                // the air between the landscape layers
+  if (WX.haze > .01) { const q = g.createLinearGradient(0, h * .12, 0, h); q.addColorStop(0, fade(T.fog, 0)); q.addColorStop(.6, fade(T.fog, .5)); q.addColorStop(1, fade(T.fog, .72)); g.globalAlpha = WX.haze; g.fillStyle = q; g.fillRect(0, 0, w, h); }
+  if (WX.fog > .01) { g.globalAlpha = WX.fog * .9; strip(s.fogbank, 1900, w, h - 330, 270, d * .24 + t * 12 - WX.drift * 50); g.globalAlpha = WX.fog * .6; strip(s.fogbank, 1300, w, h - 460, 260, d * .17 + 500 - WX.drift * 35); }
+  if (WX.dust > .01) { g.globalAlpha = WX.dust * .7; strip(s.dust, 1700, w, h - 420, 360, d * .4 - WX.drift * 420); }
+  g.globalAlpha = 1;
+}
+function flashLight(w, h){ const gloom = WX.dark * .8 * (1 - Math.min(1, WX.flash * 1.5)); if (gloom > .01) { g.globalAlpha = gloom; g.fillStyle = '#0a0e17'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; } if (WX.flash > .01) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = WX.flash * .3; g.fillStyle = '#8ea6e0'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } }
+const drops = Array.from({length:360}, () => ({x:Math.random(), y:Math.random(), z:rnd(.45, 1), p:rnd(0, TAU)}));
+function frontWeather(s, w, h, d, t){                              // in front of the ships, but thin enough to play through
+  const few = quality < 1 || calm ? .5 : 1, wrap = (v, m) => ((v % m) + m) % m, lean = WX.gust * 560 - 150, base = h - H;
+  if (WX.dust > .01) { const q = DUST[TI]; g.globalAlpha = WX.dust * .26; g.fillStyle = q; g.fillRect(0, 0, w, h); g.globalAlpha = WX.dust * .8; strip(s.dust, 1400, w, h - 330, 330, d * .9 - WX.drift * 900); g.globalAlpha = WX.dust * .55; strip(s.dust, 2100, w, -40, 420, d * .7 + 800 - WX.drift * 760); g.globalAlpha = WX.dust * .55; g.fillStyle = DUST[TI]; for (let i = 0; i < 90 * few; i++) { const p = drops[i], x = wrap(p.x * (w + 160) - d * p.z * .8 + WX.drift * 1300 * p.z, w + 160) - 80; g.fillRect(x, wrap(p.y * h + Math.sin(t * 2 + p.p) * 14, h), 16 + 26 * p.z, .8 + p.z); } }
+  const wash = (c, a, top) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, fade(c, a * top)); q.addColorStop(.62, fade(c, a)); q.addColorStop(1, fade(c, a * .8)); g.globalAlpha = 1; g.fillStyle = q; g.fillRect(0, 0, w, h); };
+  if (WX.fog > .01) { wash(mix(T.fog, '#ffffff', .3), WX.fog * .34, .45); g.globalAlpha = WX.fog * .75; strip(s.fogbank, 1500, w, h - 215, 200, d * .8 + t * 20 - WX.drift * 120); g.globalAlpha = WX.fog * .45; strip(s.fogbank, 2300, w, h - 500, 360, d * .55 + 900 - WX.drift * 90); }
+  if (WX.rain > .01) {
+    const n = 340 * WX.rain * few; g.strokeStyle = mix('#dbe8f2', T.fog, .25); for (const [lo, hi, a, k] of [[0, .6, .34, 1], [.6, 1, .6, 1.8]]) { g.globalAlpha = a * (.5 + WX.rain * .5); g.lineWidth = k; g.beginPath(); for (let i = Math.floor(n * lo); i < n * hi; i++) { const p = drops[i], v = 1050 * p.z, x = wrap(p.x * (w + 200) + t * lean * p.z - d * .5 * p.z, w + 200) - 100, y = wrap(p.y * (h + 80) + t * v, h + 80) - 40; g.moveTo(x, y); g.lineTo(x - lean * p.z * .042, y - v * .042); } g.stroke(); }
+    g.globalAlpha = .5 * WX.rain; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 46 * WX.rain * few; i++) { const k = (t * 3.1 + i * .37) % 1, x = wrap(drops[i].p * 419 + Math.floor(t * 3.1 + i * .37) * 211 - d, w), y = groundY(x) + base + 3 + drops[i].z * 26, r = 1.5 + k * 6; g.moveTo(x + r, y); g.ellipse(x, y, r, r * .3, 0, 0, TAU); } g.stroke();       // splashes
+  }
+  if (WX.snow > .01) { g.fillStyle = FLAKE[TI]; for (let i = 0; i < 340 * WX.snow * few; i++) { const p = drops[i], x = wrap(p.x * (w + 80) + WX.drift * 520 * p.z - d * .55 * p.z - t * 24 + Math.sin(t * 1.4 + p.p) * 18, w + 80) - 40, y = wrap(p.y * (h + 40) + t * (56 + 70 * p.z), h + 40) - 20, r = .8 + p.z * p.z * 2.3; g.globalAlpha = .3 + p.z * .55; if (WX.gust < -.5) g.fillRect(x, y, r * 6, r * .8); else { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } } }
+  if (-WX.gust > .45) { g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.globalAlpha = (-WX.gust - .45) * .32; g.beginPath(); for (let i = 0; i < 12; i++) { const p = drops[i + 60], x = wrap(p.x * (w + 500) - t * 1500 * p.z, w + 500) - 260, y = p.y * h * .8, l = 90 + 150 * p.z; g.moveTo(x, y); g.bezierCurveTo(x + l * .3, y - 5, x + l * .7, y + 6, x + l, y + Math.sin(p.p) * 8); } g.stroke(); }
+  g.globalAlpha = 1;
+}
+function lamps(){                                                  // in thick air every craft shows its lights, and yours a beam
+  const k = clamp(WX.fog * .9 + WX.dust * .55 + WX.dark * .7 + WX.haze * .15, 0, 1); if (k < .08) return; g.globalCompositeOperation = 'lighter';
+  for (const s of alive()) for (const [spread, a] of [[74, .5], [46, .5], [22, .6]]) { g.save(); g.translate(s.x + 26, s.y - 3); const q = g.createRadialGradient(0, 0, 4, 0, 0, 430); q.addColorStop(0, fade('#e9f6ff', .3 * k * a)); q.addColorStop(1, fade('#e9f6ff', 0)); g.fillStyle = q; g.beginPath(); g.moveTo(0, -3); g.lineTo(430, -spread); g.lineTo(430, spread); g.lineTo(0, 3); g.fill(); g.restore(); }
+  for (const f of G.foes) if (f.type !== 'rock' && f.type !== 'pebble' && f.type !== 'boss') { glow(f.x - f.r * .7, f.y, f.r * 1.5 + 14, T.main, .55 * k); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
 
 /* ---------- guardians, ships, fire ---------- */
-function drawBoss(f, k = 1){
-  const x = f.x, y = f.y - (f.hit > 0 ? 2 : 0), n = f.def.art, t = G.time;       // nudged when hit, never strobed
-  const add = fn => { g.globalCompositeOperation = 'lighter'; fn(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
-  if (n === 'serpent') { const ps = f.parts || []; for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i], q = ps[i - 1] || f; art('seg', p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x), p.r / 26); } art('serpent', x, y, f.a, 1.15 * k); return; }
-  if (n === 'stinger') { const tl = f.tail || []; for (const p of tl) art('seg', p.x, p.y, p.a, p.r / 27); const e = tl[8]; if (e) { const a = G.state === 'play' ? aim(e) : 2.9; art('sting', e.x, e.y, a, 1); } art('claw', x - 88, y + 30, Math.PI / 2 + Math.sin(t * 2) * .12, .95); art(n, x, y); return; }
-  if (n === 'medusa') { for (const a of f.arms || []) { g.lineCap = 'round'; for (const [c, w0] of [[tint('dark', T), 11], [T.leaf[0], 6]]) { g.strokeStyle = c; for (let i = 1; i < a.length; i++) { g.lineWidth = w0 * (1 - i / 9); g.beginPath(); g.moveTo(a[i - 1].x, a[i - 1].y); g.lineTo(a[i].x, a[i].y); g.stroke(); } } add(() => glow(a[6].x, a[6].y, 16, T.main)); } g.lineCap = 'butt'; const p = 1 + (f.pulse || 0) * .035; art(n, x, y, 0, k * p, false, 2 - p * 1.0); add(() => glow(x, y - 18, 58, T.accent, .35 + (f.pulse || 0) * .15)); return; }
-  if (n === 'prism') {
-    add(() => { for (const b of f.beams || []) { g.save(); g.translate(x, y); g.rotate(b.a); if (b.t < 1) { g.globalAlpha = .4 + b.t * .5; g.fillStyle = T.accent; g.fillRect(0, -1.5, 2200, 3); } else { const w = Math.min(1, (b.t - 1) * 10, (1.75 - b.t) * 8); for (const [h, a, c] of [[42, .18, T.main], [28, .4, T.main], [17, .8, T.main], [8, 1, '#ffffff']]) { g.globalAlpha = a; g.fillStyle = c; g.fillRect(0, -h * w / 2, 2200, h * w); } } g.restore(); } });
-    art(n, x, y, 0, k); add(() => { glow(x, y, 50 + Math.sin(t * 5) * 6, T.main); glow(x, y, 20, '#ffffff'); }); return;
+function drawBoss(f){
+  const t = G.time, add = fn => { g.globalCompositeOperation = 'lighter'; fn(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
+  for (const b of f.strikes) add(() => { if (b.t < 1) { g.globalAlpha = .1 + b.t * .22; g.fillStyle = T.accent; g.fillRect(b.x - 20, 0, 40, H); g.globalAlpha = .5; g.fillRect(b.x - 1, 0, 2, H); } else { const a = clamp((1.45 - b.t) * 4, 0, 1); for (const [w, c, o] of [[26, T.main, .25], [9, T.accent, .7], [3.5, '#ffffff', 1]]) { g.globalAlpha = a * o; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(b.x, 0); for (let y = 36; y < H; y += 36) g.lineTo(b.x + (hash(y, Math.floor(b.seed + b.t * 22)) - .5) * 36, y); g.stroke(); } } });
+  for (const q of f.frame) { if (q.art === 'bEngine') for (const [o, k] of [[-27, 1], [9, 1]]) add(() => { g.globalAlpha = .75; const l = (70 + Math.sin(t * 34 + o) * 7) * q.k; g.drawImage(glowOf(T.accent), q.x + 36 * q.k, q.y + (o - 15) * q.k, l, 30 * q.k); }); art(q.art, q.x, q.y, q.a || 0, q.k); }
+  if (f.def.chain) { g.lineCap = 'butt'; const l = [...f.parts].sort((a, b) => a.link - b.link).filter(q => !q.dead); for (let i = 1; i < l.length; i++) for (const [c, w] of [['#0c0d10', 13], ['#4c5561', 7], ['#8b949f', 2]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(l[i - 1].x, l[i - 1].y); g.lineTo(l[i].x, l[i].y); g.stroke(); } }
+  for (const q of f.parts) if (q.sx && q.sx < -4) { const x0 = f.x + q.ox + 40 * q.k, y0 = f.y + q.oy, n = 9; for (const [c, w] of [['#0c0d10', 16], ['#5d6672', 9], ['#2a2f37', 3]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(q.x, q.y); g.stroke(); } for (let i = 1; i < n; i++) { disc(x0 + (q.x - x0) * i / n, y0 + (q.y - y0) * i / n, 7, '#23272e'); disc(x0 + (q.x - x0) * i / n, y0 + (q.y - y0) * i / n, 3, '#8b949f'); } }        // the cutter's boom
+  for (const q of f.parts) {
+    if (q.dead) { if (!f.def.chain) art(q.art, q.x, q.y, q.a, q.k, false, 1, true); continue; }
+    art(q.art, q.x, q.y - (q.hit > 0 ? 1.5 : 0), q.a, q.k);
+    if (q.art === 'pCore') { add(() => { glow(q.x, q.y, (46 + Math.sin(t * 9) * 5) * q.k, T.main, .3 + f.open * .7); glow(q.x, q.y, 18 * q.k, '#ffffff', f.open); }); const o = f.open * f.open * (3 - 2 * f.open) * 36 * q.k; if (f.open < 1 || o) { g.save(); g.beginPath(); g.rect(q.x - 44 * q.k, q.y - 82 * q.k, 88 * q.k, 164 * q.k); g.clip(); art('pShut', q.x, q.y - o, 0, q.k); g.translate(q.x, q.y + o); g.scale(1, -1); art('pShut', 0, 0, 0, q.k); g.restore(); } }
+    if (q.hp < q.max * .45 && Math.random() < .12 && G.state === 'play') bit('spark', q.x + rnd(-20, 20), q.y + rnd(-16, 16), .3, {vx:rnd(-160, 60), vy:rnd(-200, 60), c:'#ffd9a0', w:1.2});
   }
-  if (n === 'colossus') {
-    for (const b of f.strikes || []) add(() => { if (b.t < 1) { g.globalAlpha = .1 + b.t * .22; g.fillStyle = T.accent; g.fillRect(b.x - 20, 0, 40, H); g.globalAlpha = .5; g.fillRect(b.x - 1, 0, 2, H); } else { const a = clamp((1.45 - b.t) * 4, 0, 1); for (const [w, c, o] of [[26, T.main, .25], [9, T.accent, .7], [3.5, '#ffffff', 1]]) { g.globalAlpha = a * o; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(b.x, 0); for (let y = 36; y < H; y += 36) g.lineTo(b.x + (hash(y, Math.floor(b.seed + b.t * 22)) - .5) * 36, y); g.stroke(); } } });
-    (f.hands || []).forEach((h, i) => { g.strokeStyle = '#14181b'; g.lineWidth = 15; g.lineCap = 'round'; const mx = (h.x + x) / 2 + 30, my = (h.y + y) / 2 + (i ? 46 : -46); g.beginPath(); g.moveTo(x + 40, y + (i ? 50 : -30)); g.quadraticCurveTo(mx, my, h.x + 34, h.y); g.stroke(); g.strokeStyle = tint('light', T); g.lineWidth = 7; g.stroke(); g.lineCap = 'butt'; });
-    art(n, x, y, 0, k); (f.hands || []).forEach(h => art('fist', h.x, h.y, 0, 1.1)); return;
+  add(() => { for (const b of f.beams) { g.save(); g.translate(b.q.x, b.q.y); g.rotate(b.a); if (b.t < 1) { g.globalAlpha = .4 + b.t * .5; g.fillStyle = T.accent; g.fillRect(0, -1.5, 2200, 3); } else { const w = Math.min(1, (b.t - 1) * 10, (1.75 - b.t) * 8); for (const [h, a, c] of [[40, .18, T.main], [26, .4, T.main], [15, .8, T.main], [7, 1, '#ffffff']]) { g.globalAlpha = a; g.fillStyle = c; g.fillRect(0, -h * w / 2, 2200, h * w); } } g.restore(); } });
+  if (!f.dying && (f.in || f.def.chain)) for (const q of f.parts) if (!q.dead && q.stage === f.stage) {                      // brackets mark what can be hurt now
+    const w = q.hw + 12, h = q.hh + 12, l = 11; g.strokeStyle = '#ffffff'; g.globalAlpha = .45 + .35 * Math.sin(t * 6); g.lineWidth = 2; g.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(q.x + a * w, q.y + b * (h - l)); g.lineTo(q.x + a * w, q.y + b * h); g.lineTo(q.x + a * (w - l), q.y + b * h); } g.stroke(); g.globalAlpha = 1;
   }
-  if (n === 'carrier') add(() => { for (const o of [-6, 10]) { g.globalAlpha = .9; g.drawImage(glowOf(T.accent), x + 138, y + o - 13, 90 + Math.sin(t * 40 + o) * 10, 26); } });
-  art(n, x, y, 0, k);
 }
 const ICON = {
   power:P('M9 0 0-8V-3H-9V3H0V8z'), shield:P('M0-10 9-6C9 3 5 8 0 11-5 8-9 3-9-6z'),
   bomb:P('M0-10 3-3 10 0 3 3 0 10-3 3-10 0-3-3z'), life:P('M0 9C-12 0-9-9-4-9-1-9 0-6 0-5 0-6 1-9 4-9 9-9 12 0 0 9z')
 };
+const CRAFT = .66;                                               // ships and vehicles are small, guardians are not
 const TINT = {power:C.sun, shield:C.mint, bomb:C.coral, life:'#ff9db0'};
 function flame(x, y, len, w, c, a = 1){ g.globalCompositeOperation = 'lighter'; g.globalAlpha = .85 * a; g.drawImage(glowOf(c), x - len, y - w, len * 1.2, w * 2); g.globalAlpha = a; g.drawImage(glowOf('#ffffff'), x - len * .5, y - w * .4, len * .62, w * .8); for (let i = 1; i < 4; i++) glow(x - len * .17 * i, y, w * (.62 - i * .1), '#ffffff', .8 * a); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+function flameDown(x, y, t){ g.globalCompositeOperation = 'lighter'; g.globalAlpha = .85; const l = 46 + Math.sin(t * 50) * 6; g.drawImage(glowOf(T.accent), x - 13, y - 10, 26, l); g.drawImage(glowOf('#ffffff'), x - 5, y - 5, 10, l * .5); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
 function shade(x, y, w){ const q = groundY(x); g.globalAlpha = clamp(.42 - (q - y) / 900, .05, .4); g.fillStyle = '#000000'; g.beginPath(); g.ellipse(x, q + 7, w * (1 + (q - y) / 700), 5, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
 function drawShip(s, t){
   if (s.lives <= 0 || (s.safe > 0 && !s.shield && Math.floor(t * 12) % 2)) return;
   const c = SHIP[s.p].shot, push = 1 + clamp(s.vx / 700, -.4, .7) + (G.warp ? 1.2 : 0), a = s.tilt * .16;
-  g.globalCompositeOperation = 'lighter'; glow(s.x - 4, s.y, 62, c, .2); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  for (const o of [-5, 5]) flame(s.x - 49, s.y + o - s.tilt * 7, (64 + Math.sin(t * 70 + o) * 8) * push, 7, c); art('ship' + s.p, s.x, s.y, a, 1, false, 1 - Math.abs(s.tilt) * .14);
-  if (s.shield) { const q = g.createRadialGradient(s.x, s.y, 26, s.x, s.y, 50); q.addColorStop(0, fade(c, 0)); q.addColorStop(.8, fade(c, .28 + Math.sin(t * 6) * .08)); q.addColorStop(.93, fade(c, .75)); q.addColorStop(1, fade(c, 0)); g.globalCompositeOperation = 'lighter'; disc(s.x, s.y, 50, q); g.globalCompositeOperation = 'source-over'; }
+  g.globalCompositeOperation = 'lighter'; glow(s.x - 3, s.y, 44, c, .24); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  for (const [o, q] of s.p ? [[-1, 1.5], [-16, .5], [14, .5]] : [[-9.5, 1], [7.5, 1]]) flame(s.x - (q < 1 ? 28 : 35), s.y + o * CRAFT - s.tilt * 5, (46 + Math.sin(t * 70 + o) * 6) * push * (q < 1 ? .5 : 1), 5 * q, c); art('ship' + s.p, s.x, s.y, a, CRAFT, false, 1 - Math.abs(s.tilt) * .14);
+  if (s.shield) { const q = g.createRadialGradient(s.x, s.y, 20, s.x, s.y, 40); q.addColorStop(0, fade(c, 0)); q.addColorStop(.8, fade(c, .28 + Math.sin(t * 6) * .08)); q.addColorStop(.93, fade(c, .75)); q.addColorStop(1, fade(c, 0)); g.globalCompositeOperation = 'lighter'; disc(s.x, s.y, 40, q); g.globalCompositeOperation = 'source-over'; }
 }
 function text(s, x, y, size, c, align = 'center', font = 'Syncopate,Outfit,sans-serif', bold = '700 '){ g.font = bold + size + 'px ' + font; g.textAlign = align; g.fillStyle = c; g.fillText(s, x, y); }
 const PLAIN = 'Outfit,sans-serif', small = (s, x, y, size, c, align) => text(s, x, y, size, c, align, PLAIN, '600 ');
@@ -964,20 +1159,23 @@ function draw(){
   g.save(); g.translate(OX, OY); g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.save();
   if (G.shake > 0 && !calm && G.state === 'play') g.translate(rnd(-1, 1) * G.shake * .5, rnd(-1, 1) * G.shake * .5);
   backdrop(W, H, G.dist, t); ground(W, H, G.dist);
-  for (const s of G.ships) if (s.lives > 0) shade(s.x, s.y, 30); for (const f of G.foes) if (f.type !== 'turret' && f.type !== 'pod') shade(f.x, f.y, f.type === 'boss' ? 110 : f.r);
+  for (const s of G.ships) if (s.lives > 0) shade(s.x, s.y, 20); for (const f of G.foes) if (f.type !== 'turret' && f.type !== 'truck') shade(f.x, f.y, f.type === 'boss' ? 190 : f.r);
   for (const d of G.drops) { const y = d.y + Math.sin(d.t * 4) * 3; g.globalCompositeOperation = 'lighter'; glow(d.x, y, 42, TINT[d.kind], .7); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; disc(d.x, y, 19, TINT[d.kind]); disc(d.x, y, 16.5, '#0a0d12'); g.save(); g.translate(d.x, y); g.fillStyle = TINT[d.kind]; g.fill(ICON[d.kind]); g.restore(); }
   for (const f of G.foes) {
     if (f.type === 'boss') { drawBoss(f); continue; }
-    if (f.type === 'turret') { g.save(); g.translate(f.x, f.y - 12); g.rotate(f.a); g.fillStyle = '#14171c'; g.fillRect(4, -5, 28, 10); g.fillStyle = tint('light', T); g.fillRect(6, -3.500, 25, 4); g.fillStyle = T.main; g.fillRect(30, -3, 3, 6); g.restore(); }
-    if (f.type === 'skiff' || f.type === 'gunship') { g.globalCompositeOperation = 'lighter'; glow(f.x + f.r + 9, f.y - 1, f.r * .8, T.accent, .8); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
-    art(f.type, f.x, f.y, f.type === 'skiff' ? f.lean || 0 : f.type === 'gunship' || f.type === 'turret' ? 0 : f.type === 'spore' ? f.t * 1.5 : f.a, f.type === 'pebble' ? .47 : 1, f.hit > 0);
+    if (f.type === 'turret') { f.kick = Math.max(0, (f.kick || 0) - .06); art('barrel', f.x - 3 - Math.cos(f.a) * f.kick * 5, f.y - 9 - Math.sin(f.a) * f.kick * 5, f.a, CRAFT); if (Math.random() < .25 && G.state === 'play') bit('dust', f.x + 24, f.y + 9, .6, {vx:-G.speed * .6, vy:-12, r:7}); art('tank', f.x, f.y, f.lean || 0, CRAFT, f.hit > 0); continue; }
+if (JETS[f.type]) { const k = f.type === 'ram' && f.t > 1.1 ? 2.2 : 1; g.globalCompositeOperation = 'lighter'; for (const j of JETS[f.type]) { const [x, y, q] = j.map(v => v * CRAFT); g.globalAlpha = .9; g.drawImage(glowOf(T.accent), f.x + x - q * .7, f.y + y - q * .6, q * 2.1 * k, q * 1.2); glow(f.x + x - 2, f.y + y, q * .4, '#ffffff', .8); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    if (f.type === 'spire') flameDown(f.x + 1, f.y + 45, t);
+    if (f.aim > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .35 + (.75 - f.aim) * .7; g.fillStyle = T.main; g.fillRect(0, f.y - 1, f.x - 48, 2); glow(f.x - 48, f.y, 20 * (1 - f.aim), T.main); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    if (f.kick > 0) f.kick = Math.max(0, f.kick - .05);
+    art(f.type, f.x + (f.kick || 0) * 12 + (f.jolt || 0), f.y, f.type === 'mine' ? f.t * 1.5 : /dart|rock|pebble|spinner|ring/.test(f.type) ? f.a : f.lean || 0, f.type === 'pebble' ? .47 : f.type === 'rock' ? 1 : CRAFT, f.hit > 0);
   }
   for (const s of G.ships) drawShip(s, t);
   drawBits(); g.globalCompositeOperation = 'lighter';
   for (const b of G.shots) { const c = SHIP[b.p].shot; g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.globalAlpha = .9; if (b.lob) { g.drawImage(glowOf(C.sun), -12, -9, 24, 18); g.fillStyle = '#fff'; g.fillRect(-5, -2, 10, 4); } else { g.drawImage(glowOf(c), -38, -8, 58, 16); g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.fillRect(-15, -1.200, 27, 2.400); } g.restore(); }
   for (const b of G.bolts) glow(b.x, b.y, b.r * 3.6, T.main, .95);
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  front(W, H, G.dist, t);
+  front(W, H, G.dist, t); lamps();
   for (const b of G.bolts) { disc(b.x, b.y, b.r + 2.500, '#140a12'); disc(b.x, b.y, b.r + 1.200, T.main); disc(b.x, b.y, b.r - 1.500, '#ffffff'); }     // dark edge: readable on any sky
   for (const x of G.texts) { g.globalAlpha = Math.min(1, x.t * 2); small(x.s, x.x, x.y, 17, '#ffffff'); } g.globalAlpha = 1;
   const v = G.warp ? Math.sin(Math.min(1, G.warp / 2) * Math.PI) ** 3 : 0; if (v > .01) { g.globalAlpha = v; g.fillStyle = T.sky[3]; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
@@ -994,7 +1192,7 @@ function hud(){
   const i = G.two ? 1 : 0, m = Math.min(8, 1 + Math.floor(G.chain / 6)), b = G.foes.find(f => f.type === 'boss'), q = g.createLinearGradient(0, 0, 0, 84); q.addColorStop(0, 'rgba(5,5,10,.6)'); q.addColorStop(1, 'rgba(5,5,10,0)'); g.fillStyle = q; g.fillRect(0, 0, W, 84);
   text(G.score.toLocaleString('en'), 22, 40, 26, '#ffffff', 'left'); small('Best ' + Math.max(G.best[i], G.score).toLocaleString('en') + (m > 1 ? '   ×' + m : ''), 23, 61, 15, m > 1 ? C.sun : '#d9d4cc', 'left');
   if (G.two) { stock(G.ships[0], 240, 26, 1); stock(G.ships[1], W - 20, 26, -1); } else stock(G.ships[0], W - 20, 26, -1);
-  if (b) { const w = 320, x = W / 2 - w / 2; g.fillStyle = 'rgba(5,5,10,.8)'; g.fillRect(x - 3, 19, w + 6, 14); g.fillStyle = T.main; g.fillRect(x, 22, w * clamp(b.hp / b.max, 0, 1), 8); small(b.def.name, W / 2, 52, 15, '#ffffff'); } else small(T.name, W / 2, 34, 16, '#ffffff');
+  if (b) { const w = 380, x = W / 2 - w / 2; g.fillStyle = 'rgba(5,5,10,.8)'; g.fillRect(x - 4, 18, w + 8, 16); let u = x; for (const q of [...b.parts].sort((a, c) => a.stage - c.stage)) { const l = w * q.max / b.max, on = q.stage === b.stage && !q.dead; g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(u + 1, 22, l - 2, 8); g.fillStyle = on ? T.main : '#7a818c'; g.fillRect(u + 1, 22, (l - 2) * clamp(q.hp / q.max, 0, 1), 8); u += l; } const now = b.parts.filter(q => !q.dead && q.stage === b.stage); small(b.def.name + (now.length ? '   Target: ' + now[0].name + (now.length > 1 ? 's' : '') : ''), W / 2, 53, 15, '#ffffff'); } else { small(T.name, W / 2, 34, 16, '#ffffff'); small(CONDITIONS[WX.name].label, W / 2, 54, 14, '#cfd3da'); }
   if (banner.t > 0 && G.state === 'play') { g.globalAlpha = Math.min(1, banner.t * 1.6) * .55; const s = g.createLinearGradient(W * .2, 0, W * .8, 0); s.addColorStop(0, 'rgba(5,5,10,0)'); s.addColorStop(.5, 'rgba(5,5,10,.8)'); s.addColorStop(1, 'rgba(5,5,10,0)'); g.fillStyle = s; g.fillRect(W * .2, H * .36, W * .6, 104); g.globalAlpha = Math.min(1, banner.t * 1.6); text(banner.a.toUpperCase(), W / 2, H * .36 + 54, 36, '#ffffff'); small(banner.b, W / 2, H * .36 + 84, 19, T.accent); g.globalAlpha = 1; }
 }
 function drawThumbs(){
@@ -1016,7 +1214,7 @@ function drawThumbs(){
 }
 function drawTitle(t){
   const b = calm ? 0 : Math.sin(t * 1.4) * 9, k = clamp(VW / 1300, .8, 1.5) * (VH > 900 ? 1.3 : 1); if (VW < 700) return;
-  const ship = (p, x, y) => { for (const o of [-7.5, 7.5]) flame(x - 73 * k, y + o * k, (92 + Math.sin(t * 60 + p + o) * 10) * k, 10 * k, SHIP[p].shot); art('ship' + p, x, y, 0, 1.5 * k); }; ship(0, VW * .12, VH * .44 + b); ship(1, VW * .17, VH * .64 - b); art('skiff', VW * .9, VH * .34 - b, 0, 1.3 * k); art('gunship', VW * .86, VH * .56 + b, 0, 1.4 * k);
+  const ship = (p, x, y) => { for (const [o, q] of p ? [[-1.5, 1.5]] : [[-14, 1], [11, 1]]) flame(x - 79 * k, y + o * k, (92 + Math.sin(t * 60 + p + o) * 10) * k, 10 * q * k, SHIP[p].shot); art('ship' + p, x, y, 0, 1.5 * k); }; ship(0, VW * .12, VH * .44 + b); ship(1, VW * .17, VH * .64 - b); art('hauler', VW * .87, VH * .56 + b, 0, 1.15 * k); art('needle', VW * .84, VH * .3 - b, 0, 1.1 * k); art('spinner', VW * .95, VH * .4 + b, t * .8, 1.1 * k);
 }
 
 /* ---------- loop ---------- */
@@ -1028,6 +1226,7 @@ function frame(now){
     work(26); g.setTransform(S, 0, 0, S, 0, 0); g.fillStyle = '#07070c'; g.fillRect(0, 0, VW, VH); requestAnimationFrame(frame); return;
   }
   readInput(); work(G.state === 'play' ? 3 : 10);
+  if (G.state !== 'pause') weather(dt); air();
   if (G.state === 'play') { G.time += dt; update(dt); music(); }
   else if (G.state !== 'pause') { G.time += dt; if (G.state === 'menu') G.dist += 130 * dt * (calm ? .2 : 1); effects(dt); }
   draw(); requestAnimationFrame(frame);

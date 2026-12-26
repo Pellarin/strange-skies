@@ -6,16 +6,26 @@ All graphics are generated in code, and all sounds and music are synthesised. Th
 
 ## Planets and guardians
 
-| Planet | Guardian |
-| --- | --- |
-| Ember canyon | Canyon stinger |
-| Glass tundra | Frost carrier |
-| Spore forest | Bloom medusa |
-| Prism flats | The prism |
-| The furnace | Magma wyrm |
-| Drowned ruins | Drowned colossus |
+| Planet | Guardian | Take it apart in this order |
+| --- | --- | --- |
+| Ember canyon | Strip unit 04 | Cutter, two guns, core |
+| Glass tundra | Cold battery | Two silos, two coolant tanks, main gun, core |
+| Spore forest | Sterilizer | Outer injectors, inner injectors, core |
+| Prism flats | Lens array | Three emitters, three more, core |
+| The furnace | Crucible chain | Wagons in pairs from the tail, locomotive |
+| Drowned ruins | Monolith | Two guns, two coils, core |
+
+White brackets mark the parts that can be damaged. Everything else is armoured until its turn comes.
 
 From planet 7 they come round again, stronger and with extra attacks.
+
+## The fleet
+
+Eleven classes of enemy craft, two ground vehicles, missiles and mines, all wingless and each with its own behaviour: interceptors, swarm drones, gunships, coilgun snipers, foil spheres, tri-boom spinners, armoured rams, gun spires, relay dishes, ring ships, and container haulers, with tanks and missile trucks on the ground. Each planet has its own mix.
+
+## Weather
+
+Each planet has its own forecast, which changes from wave to wave: haze, fog banks, overcast, rain, thunderstorms, dry lightning, high wind, dust storms, snow, blizzards and ash fall. Wind pushes the ships and storms shake them. In thick air your ship switches on a headlight and enemy craft show their lights. The sky lightning is harmless; only the bolts fired by the Monolith do damage.
 
 ## Controls, one player
 
