@@ -39,6 +39,8 @@ Each planet has its own forecast, which changes from wave to wave: haze, fog ban
 
 Seekers, lance and arc go up to level 4 and share an energy bar that refills by itself. Pick-ups fit and upgrade them.
 
+Every wreck leaves a cloud of black dust that slowly thins out, with sparkles that keep glittering after it has gone. Ships stir it up and wind carries it.
+
 ## Bottlenecks
 
 Twice on each planet the rock closes in from above and below. Scraping along a wall for more than half a second costs a shield or a life, and so does flying into a gate. A gate's lights turn red and blink when it is closing.

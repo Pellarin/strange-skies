@@ -368,7 +368,7 @@ function go(){
   if (document.activeElement) document.activeElement.blur();
 }
 function pause(){ if (G.state !== 'play') return; G.state = 'pause'; keys.clear(); menu('Paused', T.name + ', score ' + G.score.toLocaleString('en') + '.', 'Resume'); }
-function quit(){ G.state = 'menu'; G.pass = null; G.rockets = []; G.lances = []; G.arcs = []; G.bits = []; G.texts = []; G.warp = 0; setPlanet(1); menu('Strange skies', INTRO, 'Play'); }
+function quit(){ G.state = 'menu'; G.pass = null; soot = []; embers = []; G.rockets = []; G.lances = []; G.arcs = []; G.bits = []; G.texts = []; G.warp = 0; setPlanet(1); menu('Strange skies', INTRO, 'Play'); }
 
 /* ---------- game flow ---------- */
 const newShip = (p, power) => ({p, x:150 + 50 * p, y:H * (G.two ? .34 + .22 * p : .45), vx:0, vy:0, dx:0, dy:0, lives:3, power, seek:1 + (power > 2), lance:+(power > 1), arc:+(power > 2), en:100, hold:0, dry:0, shield:0, bombs:2, safe:2.5, cool:0, lob:0, tilt:0});
@@ -376,7 +376,7 @@ function newGame(){
   // "#planet-4" at the end of the address starts there: handy for practising a boss.
   const m = /^#planet-(\d{1,2})$/.exec(location.hash), level = m ? clamp(+m[1], 1, 99) : 1;
   Object.assign(G, {foes:[], shots:[], bolts:[], drops:[], bits:[], texts:[], queue:[], slowmo:0, score:0, chain:0, chainT:0, level, wave:0, gap:1.4, overT:1.3, shake:0, flash:0, kills:0, warp:0, speed:190, pass:null, rockets:[], lances:[], arcs:[]});
-  G.ships = [newShip(0, Math.min(4, level))]; if (G.two) G.ships.push(newShip(1, Math.min(4, level)));
+  soot = []; embers = []; G.ships = [newShip(0, Math.min(4, level))]; if (G.two) G.ships.push(newShip(1, Math.min(4, level)));
   setPlanet(level); prepare(planetIndex(level + 1)); say(T.name, 'Planet ' + level);
 }
 function gameOver(){
@@ -445,7 +445,7 @@ function nextWave(){
   for (let i = 0; i < extra; i++) later(1 + i * .8, ['l1', 'dart', 'g2'][i % 3], rnd(70, 380), {amp:30, ph:i});
 }
 function arrive(){                                                          // halfway through the flash: the next planet
-  G.level++; G.wave = 0; setPlanet(G.level); prepare(planetIndex(G.level + 1)); say(T.name, 'Planet ' + G.level); G.drops = []; G.speed = 190; G.gap = 1.6;
+  G.level++; G.wave = 0; setPlanet(G.level); prepare(planetIndex(G.level + 1)); say(T.name, 'Planet ' + G.level); G.drops = []; soot = []; embers = []; G.speed = 190; G.gap = 1.6;
   for (const s of G.ships) if (s.lives <= 0) Object.assign(s, newShip(s.p, 2), {lives:1});     // a fallen partner comes back
 }
 function bolt(x, y, a, v = 210, r = 6){ v *= pace(); G.bolts.push({x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, r}); }
@@ -578,8 +578,34 @@ function burst(x, y, n, cols, v = 220){
   for (let i = 0; i < n * .28 + 1; i++) { const a = rnd(-Math.PI, .4), q = rnd(.5, 1) * v * 1.35; bit('chunk', x, y, rnd(1, 1.9), {vx:Math.cos(a) * q, vy:Math.sin(a) * q - 70, r:rnd(2, big ? 9 : 5.5), spin:rnd(-14, 14), smoke:0, s:Math.floor(rnd(0, 99))}); }
   bit('ring', x, y, big ? .75 : .42, {ring:R * (big ? 3.6 : 2.4), c:'#ffe2b8'}); if (big) bit('ring', x, y, 1, {ring:R * 5.5, c:cols[0], wait:.12});
   if (low < R * 1.5) for (let i = -4; i <= 4; i++) bit('dust', x + i * 12, groundY(x) - 4, rnd(.8, 1.5), {vx:drift * 1.6 + i * rnd(26, 58), vy:-rnd(6, 34), r:rnd(22, 44) * (big ? 1.7 : 1)});
-  if (G.bits.length > 460) G.bits.splice(0, G.bits.length - 460);
+  linger(x, y, R, big); if (G.bits.length > 460) G.bits.splice(0, G.bits.length - 460);
 }
+/* ---------- what a wreck leaves behind ----------
+   A cloud of black dust that hangs, spreads and thins out over many seconds, and sparkles that go on
+   glittering in it after the fire is gone. They are kept apart from the short-lived fragments. */
+let soot = [], embers = [], dustArt = null;
+function dustArts(){
+  if (dustArt) return dustArt; const n = 128; dustArt = [0, 1, 2].map(k => { const c = canvas(n), x = c.getContext('2d'), im = x.createImageData(n, n), px = im.data;
+    for (let y = 0, o = 0; y < n; y++) for (let u = 0; u < n; u++, o += 4) { const X = u / n * 2 - 1, Y = y / n * 2 - 1, r = Math.hypot(X, Y), a = vnoise(u / 24 + k * 31, y / 24) * .55 + vnoise(u / 10 + 9, y / 10 + k * 17) * .3 + vnoise(u / 4, y / 4 + k * 5) * .15, e = clamp((1 - r) * 1.7 + (a - .5) * 1.5 - .12, 0, 1), l = 9 + a * 16, grit = hash(u + k * 200, y) > .965 ? 1.5 : 1; px[o] = l * 1.05; px[o + 1] = l; px[o + 2] = l * 1.04; px[o + 3] = 255 * Math.min(1, e * (.35 + a * .9) * grit) * clamp((1 - r) * 5, 0, 1); }
+    x.putImageData(im, 0, 0); return c; }); return dustArt;
+}
+function linger(x, y, R, big){
+  const n = big ? 9 : R > 60 ? 5 : 3, drift = -G.speed * .22;
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), q = rnd(0, .55) * R, life = rnd(8, 11.5) * (big ? 1.35 : 1); soot.push({x:x + Math.cos(a) * q, y:y + Math.sin(a) * q * .7, vx:drift + Math.cos(a) * 16, vy:Math.sin(a) * 9 - 5, r:R * rnd(.55, .95), t:0, life, a:rnd(0, TAU), spin:rnd(-.12, .12), k:i % 3, o:rnd(.72, .95)}); }
+  for (let i = 0; i < (big ? 80 : R > 60 ? 38 : 22); i++) { const a = rnd(0, TAU), q = Math.sqrt(Math.random()) * R * 1.05, s = rnd(6, 46); embers.push({x:x + Math.cos(a) * q, y:y + Math.sin(a) * q * .8, vx:drift + Math.cos(a) * s, vy:Math.sin(a) * s - 8, t:-rnd(.15, .6), life:rnd(9, 16), f:rnd(5, 12), ph:rnd(0, TAU), r:rnd(.8, 2), c:['#fff3cf', '#ffd27a', '#ffa64a', '#ffffff'][Math.floor(rnd(0, 4))]}); }
+  if (soot.length > 110) soot.splice(0, soot.length - 110); if (embers.length > 420) embers.splice(0, embers.length - 420);
+}
+function settle(dt){
+  const ships = alive();
+  for (const p of soot) { p.t += dt; const base = -G.speed * .22 + WX.gust * 85; p.vx += (base - p.vx) * Math.min(1, .8 * dt); p.vy *= 1 - .5 * dt; for (const s of ships) { const u = p.x - s.x, v = p.y - s.y, q = Math.hypot(u, v) || 1; if (q < p.r + 26) { p.vx += u / q * 60 * dt; p.vy += v / q * 60 * dt; p.spin += (v > 0 ? 1 : -1) * .5 * dt; } } p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.spin * dt; }       // ships stir it up
+  for (const e of embers) { e.t += dt; const base = -G.speed * .22 + WX.gust * 95; e.vx += (base + Math.sin(e.t * 1.3 + e.ph) * 14 - e.vx) * Math.min(1, 1.1 * dt); e.vy += (7 + Math.cos(e.t * 1.7 + e.ph) * 9 - e.vy) * Math.min(1, 1.1 * dt); e.x += e.vx * dt; e.y = Math.min(e.y + e.vy * dt, groundY(e.x) - 2); }
+  soot = soot.filter(p => p.t < p.life && p.x > -p.r * 3); embers = embers.filter(e => e.t < e.life && e.x > -20);
+}
+function drawSoot(){ const l = dustArts(); for (const p of soot) { const u = p.t / p.life, r = p.r * (1 + 1.25 * Math.sqrt(u)), a = Math.min(1, p.t * 3.2) * (1 - u * u) ** 1.6; g.globalAlpha = a * p.o; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.drawImage(l[p.k], -r, -r, 2 * r, 2 * r); g.restore(); } g.globalAlpha = 1; }
+function drawEmbers(){
+  g.globalCompositeOperation = 'lighter'; for (const e of embers) { if (e.t < 0) continue; const u = e.t / e.life, s = calm ? .6 : Math.max(0, Math.sin(e.t * e.f + e.ph)) ** 3, a = (1 - u) ** .5 * (.22 + .78 * s); glow(e.x, e.y, e.r * (3.4 + s * 5), e.c, a * .85); if (s > .55) { g.globalAlpha = a; g.fillStyle = '#ffffff'; const l = e.r * (1.5 + s * 3.2); g.fillRect(e.x - l, e.y - .45, l * 2, .9); g.fillRect(e.x - .45, e.y - l, .9, l * 2); } } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+
 function hitSpark(b, c){ for (let i = 0; i < 3; i++) bit('spark', b.x, b.y, rnd(.1, .24), {vx:-rnd(60, 420), vy:rnd(-240, 240), c:i ? '#ffe0a8' : c, w:1.4}); }
 /* A guardian does not just vanish: it burns, breaks up in slow motion, then goes up all at once. */
 function burn(f, dt){
@@ -721,6 +747,7 @@ function update(dt){
   G.foes = G.foes.filter(f => !f.dead && !f.gone);
 }
 function effects(dt){
+  settle(dt);
   const more = [];
   for (const b of G.bits) {
     if (b.wait > 0) { b.wait -= dt; continue; }
@@ -1344,6 +1371,7 @@ function draw(){
   if (G.shake > 0 && !calm && G.state === 'play') g.translate(rnd(-1, 1) * G.shake * .5, rnd(-1, 1) * G.shake * .5);
   backdrop(W, H, G.dist, t); ground(W, H, G.dist); drawNarrows(scene(), G.dist);
   for (const s of G.ships) if (s.lives > 0) shade(s.x, s.y, 20); for (const f of G.foes) if (!/turret|rover/.test(f.type)) shade(f.x, f.y, f.type === 'boss' ? 190 : f.r);
+  drawSoot();
   for (const d of G.drops) { const y = d.y + Math.sin(d.t * 4) * 3; g.globalCompositeOperation = 'lighter'; glow(d.x, y, 42, TINT[d.kind], .7); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; disc(d.x, y, 19, TINT[d.kind]); disc(d.x, y, 16.5, '#0a0d12'); g.save(); g.translate(d.x, y); g.fillStyle = TINT[d.kind]; g.fill(ICON[d.kind]); g.restore(); }
   for (const f of G.foes) {
     lampPhase = f.seed; if (f.type === 'boss') { drawBoss(f); continue; }
@@ -1358,7 +1386,7 @@ if (JETS[f.type]) { const k = f.type === 'ram' && f.t > 1.1 ? 2.2 : 1; g.globalC
   }
   drawGates(G.dist); drawArms();
   for (const s of G.ships) { lampPhase = s.p * .4; drawShip(s, t); }
-  drawBits(); g.globalCompositeOperation = 'lighter';
+  drawBits(); drawEmbers(); g.globalCompositeOperation = 'lighter';
   for (const b of G.shots) { const c = SHIP[b.p].shot; g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.globalAlpha = .9; if (b.lob) { g.drawImage(glowOf(C.sun), -12, -9, 24, 18); g.fillStyle = '#fff'; g.fillRect(-5, -2, 10, 4); } else { g.drawImage(glowOf(c), -38, -8, 58, 16); g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.fillRect(-15, -1.200, 27, 2.400); } g.restore(); }
   for (const b of G.bolts) glow(b.x, b.y, b.r * 3.6, T.main, .95);
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
