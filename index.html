@@ -148,9 +148,10 @@ const sfx = {
   shot: play((p, x) => { const k = (p ? .84 : 1) * rnd(.96, 1.04), o = {pan:side(x), cut:5200, cutTo:500}; osc('sawtooth', 1500 * k, 170 * k, .13, .42, o); osc('square', 760 * k, 90 * k, .1, .28, {...o, detune:14}); hiss(.035, .25, 6000, 2500, {type:'highpass', pan:side(x)}); }),
   hit: play(x => { if (ac.currentTime - lastHit < .035) return; lastHit = ac.currentTime; const f = rnd(1500, 2300), o = {pan:side(x)}; osc('triangle', f, f * .96, .09, .3, o); osc('sine', f * 2.71, f * 2.6, .05, .15, o); hiss(.04, .35, 4200, 1800, {type:'bandpass', q:2, ...o}); }),
   boom: play((size, x) => {                                 // 0 small, 1 medium, 2 huge: crack, body, sub, falling debris
-    const pan = side(x), d = [.42, .75, 2.1][size], v = [.75, .95, .95][size];
+    const pan = side(x), d = [.6, 1.15, 3.2][size], v = [.8, 1, 1][size];
     hiss(.06, v * .8, 7000, 1500, {type:'highpass', pan}); hiss(d, v, [2600, 2100, 3200][size], 70, {dirty:true, pan}); osc('sine', [150, 120, 95][size], 28, d * .8, v * 1.1, {pan:pan * .4});
-    for (let i = 0; i < [2, 5, 14][size]; i++) hiss(rnd(.03, .09), v * rnd(.1, .3), rnd(1500, 5000), 700, {type:'bandpass', q:3, at:rnd(.08, d), pan:pan + rnd(-.3, .3)});
+    for (let i = 0; i < [4, 9, 24][size]; i++) hiss(rnd(.03, .09), v * rnd(.1, .3), rnd(1500, 5000), 700, {type:'bandpass', q:3, at:rnd(.08, d), pan:pan + rnd(-.3, .3)});
+    if (size) { osc('sine', 62, 22, d * .9, v * .8, {at:.05}); hiss(d * 1.2, v * .3, 420, 60, {at:.12, dirty:true, pan}); }
     if (size === 2) { hiss(1.6, .4, 900, 50, {at:.35, dirty:true}); osc('sine', 70, 24, 1.6, .6, {at:.35}); }
   }),
   drop: play(() => [0, 7, 12, 19].forEach((n, i) => { const f = 330 * 2 ** (n / 12), o = {at:i * .055}; osc('triangle', f, f, .4, .13, o); osc('sine', f * 2.003, f * 2.003, .55, .05, o); })),
@@ -364,7 +365,7 @@ const newShip = (p, power) => ({p, x:150 + 50 * p, y:H * (G.two ? .34 + .22 * p 
 function newGame(){
   // "#planet-4" at the end of the address starts there: handy for practising a boss.
   const m = /^#planet-(\d{1,2})$/.exec(location.hash), level = m ? clamp(+m[1], 1, 99) : 1;
-  Object.assign(G, {foes:[], shots:[], bolts:[], drops:[], bits:[], texts:[], queue:[], score:0, chain:0, chainT:0, level, wave:0, gap:1.4, overT:1.3, shake:0, flash:0, kills:0, warp:0, speed:190});
+  Object.assign(G, {foes:[], shots:[], bolts:[], drops:[], bits:[], texts:[], queue:[], slowmo:0, score:0, chain:0, chainT:0, level, wave:0, gap:1.4, overT:1.3, shake:0, flash:0, kills:0, warp:0, speed:190});
   G.ships = [newShip(0, Math.min(4, level))]; if (G.two) G.ships.push(newShip(1, Math.min(4, level)));
   setPlanet(level); prepare(planetIndex(level + 1)); say(T.name, 'Planet ' + level);
 }
@@ -526,27 +527,44 @@ function moveBoss(f, dt, p){
 }
 
 /* ---------- damage, drops, effects ---------- */
-function burst(x, y, n, cols, v = 220){                    // fireball, smoke, sparks, torn metal, shock wave
-  const big = v > 300, add = (kind, life, r, s, c) => { const a = rnd(0, TAU), q = rnd(.15, 1) * s; G.bits.push({kind, x:x + rnd(-.04, .04) * v, y:y + rnd(-.04, .04) * v, vx:Math.cos(a) * q, vy:Math.sin(a) * q, t:life, life, r, a, spin:rnd(-9, 9), c}); };
-  for (let i = 0; i < n * .5; i++) add('fire', rnd(.25, .65) * (big ? 1.7 : 1), rnd(12, 26) * (big ? 2 : 1), v * .35);
-  for (let i = 0; i < n * .3; i++) add('smoke', rnd(.7, 1.3), rnd(16, 28) * (big ? 1.8 : 1), v * .3);
-  for (let i = 0; i < n; i++) add('spark', rnd(.25, .7), 1, v * 2.1, i % 3 ? '#ffc878' : cols[i % cols.length]);
-  for (let i = 0; i < n * .4; i++) add('chunk', rnd(.5, 1.1), rnd(1.5, 4.5), v * .9, ['#2a2f37', '#4b525d', '#1a1d22'][i % 3]);
-  G.bits.push({x, y, vx:0, vy:0, t:.4, life:.4, ring:v * .4, c:'#ffe2b8'});
-  if (G.bits.length > 420) G.bits.splice(0, G.bits.length - 420);
+/* An explosion is staged: flash and light first, then rolling fireballs that cool into smoke,
+   sparks, burning wreckage that trails smoke and bounces, a shock wave, and dust if the ground is near. */
+function bit(kind, x, y, life, o){ G.bits.push({kind, x, y, vx:0, vy:0, t:life, life, a:rnd(0, TAU), spin:0, r:1, wait:0, ...o}); }
+function burst(x, y, n, cols, v = 220){
+  const big = v > 300, R = big ? 150 : n > 20 ? 96 : 60, drift = -G.speed * .45, low = groundY(x) - y;
+  bit('light', x, y, big ? .7 : .4, {r:R * 4.2, vx:drift}); bit('flash', x, y, big ? .26 : .15, {r:R * 1.7}); bit('streak', x, y, big ? .55 : .28, {r:R * (big ? 5 : 3.4), c:cols[0]});
+  const balls = big ? 7 : n > 20 ? 4 : 2;
+  for (let i = 0; i < balls; i++) { const a = rnd(0, TAU), q = i ? rnd(.25, .62) * R : 0; bit('boom', x + Math.cos(a) * q, y + Math.sin(a) * q * .8, rnd(.75, 1.05) * (big ? 1.7 : 1.15), {r:R * (i ? rnd(.5, .85) : 1.15), wait:i * rnd(.03, .07), vx:drift + Math.cos(a) * 26, vy:Math.sin(a) * 20 - 22, v:i % 2, flip:Math.random() < .5 ? -1 : 1, spin:rnd(-.35, .35)}); }
+  for (let i = 0; i < n * 1.3; i++) { const a = rnd(0, TAU), q = rnd(.3, 1) ** 1.5 * v * 3; bit('spark', x, y, rnd(.3, .95), {vx:Math.cos(a) * q, vy:Math.sin(a) * q - 60, c:i % 4 ? '#ffc878' : cols[i % cols.length], w:rnd(1, 2.4)}); }
+  for (let i = 0; i < n * .28 + 1; i++) { const a = rnd(-Math.PI, .4), q = rnd(.5, 1) * v * 1.35; bit('chunk', x, y, rnd(1, 1.9), {vx:Math.cos(a) * q, vy:Math.sin(a) * q - 70, r:rnd(2, big ? 9 : 5.5), spin:rnd(-14, 14), smoke:0, s:Math.floor(rnd(0, 99))}); }
+  bit('ring', x, y, big ? .75 : .42, {ring:R * (big ? 3.6 : 2.4), c:'#ffe2b8'}); if (big) bit('ring', x, y, 1, {ring:R * 5.5, c:cols[0], wait:.12});
+  if (low < R * 1.5) for (let i = -4; i <= 4; i++) bit('dust', x + i * 12, groundY(x) - 4, rnd(.8, 1.5), {vx:drift * 1.6 + i * rnd(26, 58), vy:-rnd(6, 34), r:rnd(22, 44) * (big ? 1.7 : 1)});
+  if (G.bits.length > 460) G.bits.splice(0, G.bits.length - 460);
+}
+function hitSpark(b, c){ for (let i = 0; i < 3; i++) bit('spark', b.x, b.y, rnd(.1, .24), {vx:-rnd(60, 420), vy:rnd(-240, 240), c:i ? '#ffe0a8' : c, w:1.4}); }
+/* A guardian does not just vanish: it burns, breaks up in slow motion, then goes up all at once. */
+function burn(f, dt){
+  f.dying -= dt; f.hit = -1; f.x += Math.sin(f.dying * 60) * 1.6; f.y = Math.min(f.y + 13 * dt, groundY(f.x) - 40); for (const p of new Set(f.parts || [])) p.y += 13 * dt;
+  if ((f.pop = (f.pop || 0) - dt) < 0) { f.pop = rnd(.09, .2); const p = f.parts && Math.random() < .7 ? f.parts[Math.floor(rnd(0, f.parts.length))] : f; burst(p.x + rnd(-26, 26), p.y + rnd(-22, 22), Math.random() < .3 ? 22 : 10, [T.main, T.accent, C.cream]); sfx.boom(Math.random() < .35 ? 1 : 0, p.x); G.shake = Math.max(G.shake, 7); rumbleAll(90, .5); }
+  if (f.dying <= 0) finish(f, false);
 }
 function damage(f, n, quiet){
-  if (f.dead) return;
+  if (f.dead || f.dying) return;
   f.hp -= n; f.hit = .07;
   if (f.hp > 0) { sfx.hit(f.x); return; }
+  if (f.type !== 'boss') { finish(f, quiet); return; }
+  f.dying = 2.5; f.beams = []; f.strikes = []; G.bolts = []; G.slowmo = .7; G.gap = 3.4; sfx.boom(1, f.x); rumbleAll(500, 1);
+  for (const o of G.foes) if (o !== f && !o.dead) { o.dead = true; burst(o.x, o.y, 10, [T.main, T.accent, C.cream]); }
+}
+function finish(f, quiet){
   f.dead = true; const boss = f.type === 'boss', cols = [T.main, T.accent, C.cream];
   if (!quiet) { G.kills++; G.chain++; G.chainT = 2.4; const pts = KIND[f.type].pts * Math.min(8, 1 + Math.floor(G.chain / 6)); G.score += pts; G.texts.push({x:f.x, y:f.y, t:.8, s:'+' + pts}); }
-  burst(f.x, f.y, boss ? 70 : f.r > 24 ? 22 : 13, cols, boss ? 420 : 220); sfx.boom(boss ? 2 : f.r > 24 ? 1 : 0, f.x); G.shake = Math.max(G.shake, boss ? 18 : f.r > 24 ? 6 : 3);
+  sfx.boom(boss ? 2 : f.r > 24 ? 1 : 0, f.x); G.shake = Math.max(G.shake, boss ? 34 : f.r > 24 ? 11 : 5);
   if (f.type === 'rock' && !quiet) for (const d of [-1, 1]) add('pebble', f.x, f.y + d * 14, {vx:rnd(-220, -160), vy:d * rnd(50, 110)});
+  if (boss) { for (const q of (f.parts || []).filter((_, i) => i % 3 === 0)) burst(q.x, q.y, 14, cols); G.flash = .75; }
+  burst(f.x, f.y, boss ? 90 : f.r > 24 ? 24 : 14, cols, boss ? 430 : 220);
   if (boss) {
-    for (const q of (f.parts || []).filter((_, i) => i % 2 === 0)) burst(q.x, q.y, 10, cols);
-    for (const o of G.foes) if (o !== f && !o.dead) { o.dead = true; burst(o.x, o.y, 8, cols); }
-    rumbleAll(700, 1); sfx.clear(); say(T.name + ' is free', f.def.name + ' destroyed'); G.bolts = []; G.gap = 3.4;
+    rumbleAll(900, 1); sfx.clear(); say(T.name + ' is free', f.def.name + ' destroyed'); G.gap = 3.6;
     drop(f.x, f.y - 40, 'life'); drop(f.x, f.y + 40, 'bomb'); if (G.two) drop(f.x, f.y, 'power');
   } else if (!quiet && (f.type === 'gunship' || G.kills % (G.two ? 8 : 11) === 0)) drop(f.x, f.y);
 }
@@ -568,24 +586,25 @@ function hurtShip(s){
   sfx.hurt(); G.shake = 12; G.chain = 0;
   if (s.shield) { s.shield = 0; s.safe = 1.2; burst(s.x, s.y, 14, [SHIP[s.p].shot, C.cream]); rumble(s.p, 180, .5); return; }
   s.lives--; s.power = Math.max(1, s.power - 1); s.safe = 2.6; rumble(s.p, 420, 1);
-  burst(s.x, s.y, 34, [SHIP[s.p].shot, C.cream, C.coral], 300); G.bolts = [];
+  burst(s.x, s.y, 36, [SHIP[s.p].shot, C.cream, C.coral], 280); G.bolts = [];
   if (s.lives <= 0) { if (alive().length) say('Player ' + (s.p + 1) + ' is down', 'Beat the guardian to bring them back'); else G.overT = 1.3; }
 }
 function bomb(p){
   const s = G.ships[p]; if (!s || s.lives <= 0 || s.bombs <= 0 || G.state !== 'play') return;
   s.bombs--; G.bolts = []; G.flash = .45; G.shake = 14; s.safe = Math.max(s.safe, 1); sfx.boom(2, s.x); rumble(p, 350, .9);
-  G.bits.push({x:s.x, y:s.y, vx:0, vy:0, t:.7, life:.7, ring:1000, c:C.sun});
+  bit('ring', s.x, s.y, .9, {ring:1500, c:C.sun}); bit('streak', s.x, s.y, .7, {r:1400, c:C.sun}); for (let i = 0; i < 9; i++) bit('boom', s.x + 120 + i * (W - 160) / 9, rnd(60, 400), rnd(.8, 1.3), {r:rnd(60, 120), wait:.05 + i * .05, vx:-90, v:i % 2, flip:i % 3 ? 1 : -1});
   for (const f of [...G.foes]) if (f.x < W + 20) damage(f, f.type === 'boss' ? 25 : 12);
 }
 function fire(s){
   const L = [[[0, 0]], [[-6, 0], [6, 0]], [[0, 0], [-7, -.1], [7, .1]], [[-6, 0], [6, 0], [-10, -.13], [10, .13]], [[0, 0], [-7, -.04], [7, .04], [-12, -.18], [12, .18]]][s.power - 1];
-  for (const [o, a] of L) G.shots.push({p:s.p, x:s.x + 34, y:s.y + 3 + o, vx:Math.cos(a) * 980, vy:Math.sin(a) * 980, a});
+  for (const [o, a] of L) G.shots.push({p:s.p, x:s.x + 46, y:s.y + 3 + o, vx:Math.cos(a) * 980, vy:Math.sin(a) * 980, a});
   sfx.shot(s.p, s.x); s.cool = .14;
   if (s.power > 1 && --s.lob < 0) { s.lob = s.power > 3 ? 2 : 4; G.shots.push({p:s.p, lob:1, x:s.x + 4, y:s.y + 12, vx:260, vy:60, a:0}); }     // ground bombs, for the turrets
 }
 
 /* ---------- update ---------- */
 function update(dt){
+  if (G.slowmo > 0) { G.slowmo -= dt; dt *= calm ? 1 : .35; }
   G.shake = Math.max(0, G.shake - 30 * dt); G.flash = Math.max(0, G.flash - dt); banner.t -= dt;
   G.dist += (G.speed + (G.warp ? 900 * Math.sin(Math.min(1, G.warp / 2) * Math.PI) : 0)) * dt;
   if ((G.chainT -= dt) < 0) G.chain = 0;
@@ -603,11 +622,11 @@ function update(dt){
   for (const q of G.queue) if ((q.t -= dt) <= 0) add(q.type, W + 40, q.y, q.o);
   G.queue = G.queue.filter(q => q.t > 0);
 
-  for (const b of G.shots) { if (b.lob) { b.vy += 620 * dt; b.a = Math.atan2(b.vy, b.vx); if (b.y > groundY(b.x) - 4) { b.gone = true; G.bits.push({kind:'fire', x:b.x, y:b.y, vx:-G.speed, vy:-20, t:.3, life:.3, r:16}); } } b.x += b.vx * dt; b.y += b.vy * dt; }
+  for (const b of G.shots) { if (b.lob) { b.vy += 620 * dt; b.a = Math.atan2(b.vy, b.vx); if (b.y > groundY(b.x) - 4) { b.gone = true; bit('boom', b.x, b.y - 6, .6, {r:26, vx:-G.speed, v:0, flip:1}); for (let i = -1; i < 2; i++) bit('dust', b.x, b.y, .5, {vx:-G.speed + i * 50, vy:-14, r:13}); } } b.x += b.vx * dt; b.y += b.vy * dt; }
   for (const f of [...G.foes]) {
-    if (f.dead) continue;
+    if (f.dead) continue; if (f.dying) { burn(f, dt); continue; }
     if (up.length) moveFoe(f, dt); else if (f.type === 'turret') { f.x -= G.speed * dt; f.y = groundY(f.x) - 11; } else if (f.type !== 'boss' && f.type !== 'pod') f.x -= 90 * dt;
-    for (const b of G.shots) if (!b.gone && !f.dead && b.x < W + 10 && touches(f, b.x, b.y, b.lob ? 12 : 5)) { b.gone = true; damage(f, b.lob ? 3 : 1); }
+    for (const b of G.shots) if (!b.gone && !f.dead && b.x < W + 10 && touches(f, b.x, b.y, b.lob ? 12 : 5)) { b.gone = true; hitSpark(b, T.main); damage(f, b.lob ? 3 : 1); }
   }
   for (const b of G.bolts) {
     b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > groundY(b.x)) b.gone = true;
@@ -625,7 +644,15 @@ function update(dt){
   G.foes = G.foes.filter(f => !f.dead && !f.gone);
 }
 function effects(dt){
-  for (const b of G.bits) { b.t -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 1.8 * dt; b.vy *= 1 - 1.8 * dt; if (b.spin) b.a += b.spin * dt; }
+  const more = [];
+  for (const b of G.bits) {
+    if (b.wait > 0) { b.wait -= dt; continue; }
+    b.t -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.spin * dt;
+    if (b.kind === 'chunk') { b.vy += 520 * dt; b.vx -= 40 * dt; const q = groundY(b.x) - 3; if (b.y > q && b.vy > 0) { b.y = q; b.vy *= -.38; b.vx = b.vx * .55 - G.speed * .45; b.spin *= .5; } if ((b.smoke -= dt) < 0 && b.t > .35 && b.r > 3) { b.smoke = .045; more.push(b); } }
+    else if (b.kind === 'spark') { b.vy += 300 * dt; b.vx *= 1 - 2.2 * dt; b.vy *= 1 - 2.2 * dt; }
+    else { b.vx *= 1 - .9 * dt; b.vy *= 1 - .9 * dt; }
+  }
+  if (G.bits.length < 420) for (const b of more) bit('trail', b.x, b.y, .55, {vx:-G.speed * .4, vy:-16, r:b.r * 1.7});
   for (const t of G.texts) { t.t -= dt; t.y -= 40 * dt; }
   G.bits = G.bits.filter(b => b.t > 0); G.texts = G.texts.filter(t => t.t > 0);
 }
@@ -635,11 +662,14 @@ function effects(dt){
    2. Landscapes: height profiles shaded pixel by pixel, in layers that scroll at different speeds.
    3. Skies: shaded spheres, rings, suns, aurora and cloud. Each planet is prepared in small slices ahead of time. */
 const P = d => new Path2D(d);
-const SHIP = [{hull:'#c3ccd4', trim:'#178f88', shot:'#5ff0dc'}, {hull:'#bdb5d2', trim:'#6f46dc', shot:'#c9adff'}];
-/* [colour, outline, material]: m metal plate, o smooth shell, g glass, e light, r rock, c crystal, k dark recess */
-const shipArt = c => [
-  [c.trim, 'M-12-8-30-25-39-25-30-6z', 'm'], ['#39404b', 'M-22 4 16 6 8 13-20 12z', 'm'], [c.hull, 'M38 2C28-4 14-9-4-10L-24-8-32-3-32 5-22 9 8 9C22 8 32 6 38 2z', 'm'], ['#4a515d', 'M-34-4-26-6V7L-34 5z', 'm'],
-  ['#0b0e13', 'M-37-3h4v7h-4z', 'k'], [c.shot, 'M18-6.500C13-13 3-15-5-10.500L4-6z', 'g'], [c.trim, 'M10 3-18 17-33 18-20 3z', 'm'], ['#2d333d', 'M8 9H31v2.800H8z', 'm'], [c.shot, 'M-20-2.500H4V-.8H-20zM-30 15.500-20 14.800-20 16-30 16.700z', 'e']];
+const SHIP = [{trim:'#0f7d78', shot:'#3dfbe2'}, {trim:'#5a2fd0', shot:'#b98cff'}];
+/* [colour, outline, material]: m metal plate, a faceted armour with small fittings, o smooth shell, g glass, e light, r rock, c crystal, k dark recess */
+const shipArt = c => [                                            // a black wedge: forked railgun prow, blade fins, bare engine block
+  ['#171a20', 'M-14-8-32-28-50-32-40-8z', 'a'], [c.shot, 'M-32-28-50-32-49-30.200-32.500-26.300z', 'e'], ['#15181d', 'M-12 7-34 21-54 23-38 7z', 'a'],
+  ['#3a414c', 'M-47-10-22-12-14-5-14 8-22 12-47 10z', 'a'], ['#07090c', 'M-51-8.500h6v7h-6zM-51 1.500h6v7h-6zM-43-6h15v12h-15z', 'k'], ['#ff7a30', 'M-42-4.500h13v1.500h-13zM-42-.7h13v1.500h-13zM-42 3.100h13v1.500h-13z', 'e'],
+  ['#4d5663', 'M-24-11 0-14 24-7 50-1.500 22 .2-20 .2z', 'a'], ['#1c2027', 'M-20 .2 22 .2 32 3 10 10.500-18 9.500z', 'a'], ['#343b46', 'M8 4.500 47 5.200 47 7.400 28 9.500 8 10z', 'a'],
+  ['#07090c', 'M-6-12.300 8-12 27-6 11-4.800-2-5.500z', 'k'], [c.shot, 'M1-10.600 8-10.500 22-6.500 11-6z', 'e'], [c.trim, 'M-17-11.200-9-12.300-13-1-23-1z', 'a'], ['#07090c', 'M-8 2.500 6 2.500 1 7-10 7z', 'k'],
+  [c.shot, 'M24 2H48V3.500H24zM-19-.3H20V.7H-19z', 'e'], ['#2a3039', 'M6 6-14 20-40 25-22 6z', 'a'], [c.trim, 'M-4 8-15 16-24 18-14 8z', 'a'], [c.shot, 'M-14 20-40 25-38.500 23-14.500 18.200z', 'e'], ['#5b6471', 'M-31-12-30-20H-29L-28.500-12zM-26-12-25.500-17H-24.700V-12z', 'm']];
 const shard = (x, w, h, lean, n) => [[0, `M${x - w} 0L${x + lean - w * .35} ${-h * .9}L${x + lean} ${-h}L${x + w * .1} 0z`], [1, `M${x + w * .1} 0L${x + lean} ${-h}L${x + lean + w * .3} ${-h * .82}L${x + w} 0z`]].map(([k, d]) => [k ? 'leaf1' : 'leaf0', d, 'c']).concat(n ? [['leaf2', `M${x} -8L${x + lean * .8 - 1} ${-h * .72}L${x + lean * .8 + 1.5} ${-h * .72}L${x + 3} -8z`, 'e']] : []);
 const mesa = (w, h, r) => { let d = `M${-w} 4`; const L = [], R = []; for (let i = 0; i <= 5; i++) { const y = -h * i / 5, q = w * (1 - i * .1) * (.86 + hash(i, r) * .22); L.push([-q, y]); R.push([q * (.9 + hash(i, r + 9) * .15), y]); if (i < 5) { L.push([-q * .97, y - h * .13]); R.push([q * .93, y - h * .13]); } } for (const [x, y] of L) d += `L${x.toFixed(1)} ${y.toFixed(1)}`; for (const [x, y] of R.reverse()) d += `L${x.toFixed(1)} ${y.toFixed(1)}`; return d + `L${w} 4z`; };
 const shroom = (x, h, w, r) => [['leaf1', `M${x - 9} 4C${x - 5} ${-h * .4} ${x - 8} ${-h * .7} ${x - 5} ${-h}H${x + 5}C${x + 9} ${-h * .7} ${x + 5} ${-h * .4} ${x + 11} 4z`, 'o'], ['ink', `M${x - w * .9} ${-h + 4}C${x - w * .4} ${-h + 16} ${x + w * .4} ${-h + 16} ${x + w * .9} ${-h + 4}z`, 'k'], ['leaf0', `M${x - w} ${-h + 4}C${x - w * 1.05} ${-h - w * .85} ${x + w * 1.05} ${-h - w * .85} ${x + w} ${-h + 4}C${x + w * .5} ${-h + 11} ${x - w * .5} ${-h + 11} ${x - w} ${-h + 4}z`, 'o'],
@@ -648,9 +678,9 @@ const columns = (n, w, h, r) => Array.from({length:n}, (_, i) => { const x = (i 
 const tower = (x, w, h, r) => { const top = `L${x + w * .25} ${-h + 14}L${x + w * .45} ${-h - 6}L${x + w * .7} ${-h + 20}L${x + w} ${-h + 8}`; let lit = ''; for (let y = 24; y < h - 26; y += 15) for (let u = 7; u < w - 7; u += 11) if (hash(u + r, y) < .3) lit += `M${x + u} ${-y}h4v-6h-4z`; return [['leaf0', `M${x} 4V${-h}${top}V4z`, 'm'], ['leaf1', `M${x + w * .62} 4V${-h + 20}L${x + w * .7} ${-h + 20}L${x + w} ${-h + 8}V4z`, 'm'], ['leaf2', lit || 'M0 0h1v1z', 'e']]; };
 const ART = {
   ship0:shipArt(SHIP[0]), ship1:shipArt(SHIP[1]),
-  skiff:[['dark', 'M2-7 16-23 25-22 19-5z', 'm'], ['light', 'M-26 2C-17-8 0-12 18-8L25-2 21 7 0 10-14 7z', 'm'], ['dark', 'M0 7 12 20 21 18 17 5z', 'm'], ['ink', 'M22-6h5v10h-5z', 'k'], ['glass', 'M-15-3C-9-9 0-10 5-9L0-3.500z', 'g'], ['main', 'M-17 3 9 5V7L-15 5z', 'e']],
+  skiff:[['dark', 'M-2-6 10-25 30-29 20-6z', 'a'], ['main', 'M10-25 30-29 29.200-27.200 10.500-23z', 'e'], ['dark', 'M-4 5-24 18-30 16-14 3z', 'a'], ['light', 'M-34 1-10-8 14-9 24-3 14 5-8 6z', 'a'], ['dark', 'M-10-8 14-9 18-6-4-1-22-1z', 'a'], ['ink', 'M4-3 24-4 26 4 8 4z', 'k'], ['main', 'M-28 .600-12-3.200-11-1.200-26 2zM10-1h12v1.300H10zM10 1.500h12v1.300H10z', 'e']],
   dart:[['dark', 'M4-4-16-16-9-3zM4 4-16 16-9 3z', 'm'], ['light', 'M26 0 4-6-14-5-10 0-14 5 4 6z', 'm'], ['ink', 'M10-2 0-3V3L10 2z', 'k'], ['accent', 'M8-1H-6V1H8z', 'e'], ['main', 'M-14-4h3v8h-3z', 'e']],
-  gunship:[['dark', 'M4-14 14-31 25-31 25-10z', 'm'], ['dark', 'M-27 10 23 8 15 22-17 22z', 'm'], ['light', 'M-40 2C-35-10-14-18 10-17L33-11 40 0 31 11-20 14z', 'm'], ['ink', 'M-37 0C-32-9-20-13-10-14L-12-2z', 'k'], ['glass', 'M-34-1C-30-8-20-11-13-12L-14-3z', 'g'], ['dark', 'M-34 15h26v5h-26z', 'm'], ['main', 'M-6-7H25v2.400H-6zM-36 16h4v3h-4z', 'e'], ['ink', 'M35-7h6v12h-6z', 'k']],
+  gunship:[['dark', 'M6-14 22-38 34-38 32-12z', 'a'], ['main', 'M22-38 34-38 33.900-36.200 21-36.200z', 'e'], ['dark', 'M-30 9 30 8 22 24-20 25z', 'a'], ['light', 'M-48 3-32-10-6-17 18-15 36-19 44-6 41 11 20 16-26 15z', 'a'], ['dark', 'M-32-10-6-17 2-15-8-2-36-1z', 'a'], ['ink', 'M-40 1-30-5-8-6-12 1zM10-9 36-11 38 7 12 8z', 'k'], ['accent', 'M-36-.600-29-3.800-12-4.400-14-2z', 'e'], ['main', 'M14-6H36V-4H14zM14-1H37V1H14zM14 4H37V6H14z', 'e'], ['dark', 'M-46 15H-8V21H-46z', 'a'], ['main', 'M-48 16.500h4v3h-4z', 'e'], ['ink', 'M40-8h7v15h-7z', 'k']],
   turret:[['dark', 'M-27 18-17-3H17L27 18z', 'm'], ['light', 'M-15 1C-15-19 15-19 15 1z', 'm'], ['main', 'M-9-3H9v2.400H-9zM-19 9H19v2H-19z', 'e']],
   rock:[['rock', 'M-10-35 6-30 17-33 24-20 35-12 30 2 32 17 18 24 10 35-4 29-19 31-26 18-36 9-29-4-31-19-18-24z', 'r']],
   pod:[['dark', 'M-19 0-10-16H10L19 0 10 16H-10z', 'c'], ['light', 'M-13 0-7-11H7L13 0 7 11H-7z', 'c'], ['main', 'M-4.500 0a4.500 4.500 0 1 0 9 0 4.500 4.500 0 1 0-9 0', 'e']],
@@ -674,7 +704,7 @@ const GROW = {                                                    // what grows 
   basalt:() => [[...columns(9, 17, 165, 2), ['leaf2', 'M-30 0-26-40-32-64-28-66-21-40-25 0zM26 0 30-52 24-84 28-86 35-52 31 0z', 'e']], [...columns(6, 19, 120, 7)], [...columns(5, 16, 205, 5), ['leaf2', 'M-6 0-3-60-9-110-5-112 2-60-1 0z', 'e']]],
   ruin:() => [[...tower(-30, 60, 190, 3), ...tower(38, 40, 96, 8)], [...tower(-74, 44, 120, 12), ...tower(-18, 52, 150, 17), ...tower(44, 40, 84, 21)], [...tower(-22, 44, 225, 30), ['leaf0', 'M-96 4C-96-70-22-84-14-40V4z', 'm']]]
 };
-const PATHS = {}, EXT = {ship0:42, ship1:42, skiff:30, dart:30, gunship:46, turret:32, rock:40, pod:22, spore:20, stinger:110, sting:38, seg:38, claw:46, carrier:156, medusa:90, prism:98, serpent:50, colossus:122, fist:46}, BASE = {};
+const PATHS = {}, EXT = {ship0:56, ship1:56, skiff:38, dart:30, gunship:52, turret:32, rock:40, pod:22, spore:20, stinger:110, sting:38, seg:38, claw:46, carrier:156, medusa:90, prism:98, serpent:50, colossus:122, fist:46}, BASE = {};
 const TURNS = {rock:20, dart:20, pod:16, serpent:24, seg:16, sting:16};       // sprites that spin are lit for this many headings
 const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
 function hash(x, y){ let n = Math.imul(x, 374761393) + Math.imul(y, 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; }
@@ -695,10 +725,11 @@ function* carve(name){                                            // outline -> 
     for (let k = 0; k < D.length; k++) D[k] = px[k * 4 + 3] > 127 ? 1e4 : 0;
     for (let y = 1; y < N - 1; y++) for (let u = 1, k = y * N + 1; u < N - 1; u++, k++) if (D[k]) D[k] = Math.min(D[k], D[k - 1] + 1, D[k - N] + 1, D[k - N - 1] + 1.41, D[k - N + 1] + 1.41);
     for (let y = N - 2; y > 0; y--) for (let u = N - 2, k = y * N + u; u > 0; u--, k--) if (D[k]) D[k] = Math.min(D[k], D[k + 1] + 1, D[k + N] + 1, D[k + N + 1] + 1.41, D[k + N - 1] + 1.41);
-    const [bevel, amp] = {g:[9, 6], r:[16, 9], m:[5.5, 3.6], o:[30, 21], c:[3, 2.4], k:[2, -2.5], e:[2, .5]}[m].map(v => v * q), code = 'mgerkoc'.indexOf(m) + 1;
+    const [bevel, amp] = {g:[9, 6], r:[16, 9], m:[5.5, 3.6], o:[30, 21], c:[3, 2.4], k:[2, -2.5], e:[2, .5], a:[2.4, 1.9]}[m].map(v => v * q), code = 'mgerkoca'.indexOf(m) + 1;
     for (let y = 0, k = 0; y < N; y++) for (let u = 0; u < N; u++, k++) if (D[k] > 0) {
       const t = Math.min(1, D[k] / bevel); let h = Math.sqrt(t * (2 - t)) * amp + i * .55 * q; const X = u / q, Y = y / q;
       if (m === 'm') { if (t > .6) { const row = Math.floor(Y / 23), a = Y % 23, b = (X + hash(row, i) * 30) % 37; if (a < .45 || b < .45) h -= .45 * q; } h += (vnoise(X / 3, Y / 14) - .5) * .22 * q; }
+      if (m === 'a') { const lane = Math.floor((X + Y * .35) / 13), a = hash(lane + i * 7, 3), b = (X + Y * .35) % 13, v = Y + a * 40; if (t > .75) { if (b < .4) h -= .32 * q; if (v % 17 < .4) h -= .32 * q; const e = hash(Math.floor(X / 2.6) + i * 11, Math.floor(Y / 1.7)); if (a > .62 && e > .7) h += .4 * q; if (a < .25 && v % 2.2 < .7) h -= .3 * q; } h += (hash(u >> 1, y >> 1) - .5) * .035 * q; }     // slanted plates, vents and small fittings
       if (m === 'r') h += (vnoise(X / 9, Y / 7) * 6 + vnoise(X / 3 + 40, Y / 3) * 2.4 + vnoise(X / 30, Y / 2.6) * 1.8) * q;
       if (m === 'c') h += (vnoise(X / 22, Y / 60) * 5) * q;
       hgt[k] = h; mat[k] = code;
@@ -718,7 +749,7 @@ function lit(name, frame){                                       // light and sh
   for (let k = 0; k < mat.length; k++) {
     const m = mat[k]; if (!m || m === 3) continue;
     const s = 1 / Math.sqrt(nx[k] * nx[k] + ny[k] * ny[k] + 1), X = nx[k] * s, Y = ny[k] * s, dif = Math.max(0, X * lx + Y * ly + s * lz), sp = Math.max(0, X * hx + Y * hy + s * hz), rim = Math.max(0, X * rx + Y * ry);
-    let l = .17 + dif * 1.12 + rim * .45; l += m === 2 ? sp ** 34 * 1.6 : m === 1 ? sp ** 30 * 1.05 : m === 6 ? sp ** 18 * .5 : m === 7 ? .12 + sp ** 60 * 1.3 : 0; if (m === 5) l = l * .6 + .1;
+    let l = .17 + dif * 1.12 + rim * .45; l += m === 2 ? sp ** 34 * 1.6 : m === 1 ? sp ** 30 * 1.05 : m === 6 ? sp ** 18 * .5 : m === 7 ? .12 + sp ** 60 * 1.3 : m === 8 ? .06 + sp ** 26 * 1.5 + rim * .35 : 0; if (m === 5) l = l * .6 + .1;
     const w = l > 1; px[k * 4] = px[k * 4 + 1] = px[k * 4 + 2] = w ? 255 : 0; px[k * 4 + 3] = 255 * Math.min(1, w ? (l - 1) * .75 : 1 - l);
   }
   x.putImageData(im, 0, 0); return lights[id] = c;
@@ -877,27 +908,55 @@ const ICON = {
   bomb:P('M0-10 3-3 10 0 3 3 0 10-3 3-10 0-3-3z'), life:P('M0 9C-12 0-9-9-4-9-1-9 0-6 0-5 0-6 1-9 4-9 9-9 12 0 0 9z')
 };
 const TINT = {power:C.sun, shield:C.mint, bomb:C.coral, life:'#ff9db0'};
-function flame(x, y, len, w, a = 1){ g.globalCompositeOperation = 'lighter'; g.globalAlpha = .9 * a; g.drawImage(glowOf(C.coral), x - len, y - w, len * 1.25, w * 2); g.drawImage(glowOf('#ffe6b0'), x - len * .6, y - w * .55, len * .8, w * 1.1); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+function flame(x, y, len, w, c, a = 1){ g.globalCompositeOperation = 'lighter'; g.globalAlpha = .85 * a; g.drawImage(glowOf(c), x - len, y - w, len * 1.2, w * 2); g.globalAlpha = a; g.drawImage(glowOf('#ffffff'), x - len * .5, y - w * .4, len * .62, w * .8); for (let i = 1; i < 4; i++) glow(x - len * .17 * i, y, w * (.62 - i * .1), '#ffffff', .8 * a); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
 function shade(x, y, w){ const q = groundY(x); g.globalAlpha = clamp(.42 - (q - y) / 900, .05, .4); g.fillStyle = '#000000'; g.beginPath(); g.ellipse(x, q + 7, w * (1 + (q - y) / 700), 5, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
 function drawShip(s, t){
   if (s.lives <= 0 || (s.safe > 0 && !s.shield && Math.floor(t * 12) % 2)) return;
   const c = SHIP[s.p].shot, push = 1 + clamp(s.vx / 700, -.4, .7) + (G.warp ? 1.2 : 0), a = s.tilt * .16;
-  flame(s.x - 35, s.y + 1 - s.tilt * 5, (50 + Math.sin(t * 60) * 7) * push, 9); art('ship' + s.p, s.x, s.y, a, 1, false, 1 - Math.abs(s.tilt) * .14);
+  g.globalCompositeOperation = 'lighter'; glow(s.x - 4, s.y, 62, c, .2); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  for (const o of [-5, 5]) flame(s.x - 49, s.y + o - s.tilt * 7, (64 + Math.sin(t * 70 + o) * 8) * push, 7, c); art('ship' + s.p, s.x, s.y, a, 1, false, 1 - Math.abs(s.tilt) * .14);
   if (s.shield) { const q = g.createRadialGradient(s.x, s.y, 26, s.x, s.y, 50); q.addColorStop(0, fade(c, 0)); q.addColorStop(.8, fade(c, .28 + Math.sin(t * 6) * .08)); q.addColorStop(.93, fade(c, .75)); q.addColorStop(1, fade(c, 0)); g.globalCompositeOperation = 'lighter'; disc(s.x, s.y, 50, q); g.globalCompositeOperation = 'source-over'; }
 }
 function text(s, x, y, size, c, align = 'center', font = 'Syncopate,Outfit,sans-serif', bold = '700 '){ g.font = bold + size + 'px ' + font; g.textAlign = align; g.fillStyle = c; g.fillText(s, x, y); }
 const PLAIN = 'Outfit,sans-serif', small = (s, x, y, size, c, align) => text(s, x, y, size, c, align, PLAIN, '600 ');
-function drawBits(){
-  for (const b of G.bits) if (b.kind === 'smoke') { const k = b.t / b.life; glow(b.x, b.y, b.r * (2.2 - k), '#15171c', k * .6); }
-  for (const b of G.bits) if (b.kind === 'chunk') { const k = clamp(b.t / b.life * 2, 0, 1); g.globalAlpha = k; g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.c; g.fillRect(-b.r, -b.r * .5, b.r * 2, b.r); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(-b.r, -b.r * .5, b.r * 2, 1); g.restore(); }
-  g.globalCompositeOperation = 'lighter';
-  for (const b of G.bits) {
-    const k = clamp(b.t / b.life, 0, 1);
-    if (b.kind === 'fire') { const r = b.r * (1.7 - k * .8); glow(b.x, b.y, r, k > .6 ? '#ffd890' : k > .3 ? '#ff8a2a' : '#b8300e', Math.min(1, k * 1.5)); if (k > .72) glow(b.x, b.y, r * .6, '#ffffff', (k - .72) * 3); }
-    else if (b.kind === 'spark') { g.globalAlpha = k; g.strokeStyle = b.c; g.lineWidth = 1.8; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .045, b.y - b.vy * .045); g.stroke(); }
-    else if (b.ring) { g.strokeStyle = b.c; const R = b.ring * (1 - k) + 4; g.globalAlpha = k * .25; g.lineWidth = 16 * k + 2; g.beginPath(); g.arc(b.x, b.y, R, 0, TAU); g.stroke(); g.globalAlpha = k * .8; g.lineWidth = 2; g.stroke(); }
+/* Fire film: a short film of rolling flame, computed once. Noise swells outwards, cools from white
+   through orange to soot, and is eaten away at the edges. Every fireball plays it at its own size and angle. */
+const FILM = 30, FS = 144, film = [[], []];
+function* shootFilm(){
+  const ramp = [[0, 24, 22, 24], [.16, 46, 38, 36], [.3, 104, 34, 14], [.46, 214, 70, 12], [.64, 255, 146, 30], [.82, 255, 220, 120], [1, 255, 252, 236]];
+  const heat = h => { h = clamp(h, 0, 1); let i = 1; while (ramp[i][0] < h) i++; const a = ramp[i - 1], b = ramp[i], k = (h - a[0]) / (b[0] - a[0]); return [1, 2, 3].map(j => a[j] + (b[j] - a[j]) * k); };
+  const lut = Array.from({length:101}, (_, i) => heat(i / 100)), fbm = (x, y) => vnoise(x, y) * .5 + vnoise(x * 2.1 + 9, y * 2.1) * .27 + vnoise(x * 4.3, y * 4.3 + 5) * .15 + vnoise(x * 8.7 + 3, y * 8.7) * .08;
+  for (let f = 0; f < FILM; f++) for (let v = 0; v < 2; v++) {
+    const t = (f + .5) / FILM, c = canvas(FS), x = c.getContext('2d'), im = x.createImageData(FS, FS), px = im.data, R = .2 + .76 * (1 - (1 - t) ** 3.4), z = 3.1 / R, sx = 40 + v * 37, roll = t * 1.5;
+    for (let j = 0; j < FS; j++) for (let i = 0; i < FS; i++) {
+      const X = i / FS * 2 - 1, Y = j / FS * 2 - 1, r = Math.hypot(X, Y); if (r > R * 1.15) continue;
+      const n = fbm(X * z + sx, Y * z + 50 + roll), m = fbm(X * z * .7 + sx + 60, Y * z * .7 + 20 - roll), rim = r / R, edge = clamp((.70 + (n - .5) * 1.15 - rim * .82) * 5.5, 0, 1); if (!edge) continue;
+      const eat = clamp((n + m * .5 + .42 - t * 1.32) * 4.5, 0, 1), h = 1.18 - t * 1.62 + (m - .5) * 1.75 + (.5 - rim) * .5, q = lut[Math.round(clamp(h, 0, 1) * 100)], lit = .72 + (n - fbm(X * z + sx + .22, Y * z + 50.3 + roll)) * 3.2, glowing = clamp(h * 1.6, 0, 1), s = lit + (1 - lit) * glowing * .75, o = (j * FS + i) * 4;
+      px[o] = q[0] * s; px[o + 1] = q[1] * s; px[o + 2] = q[2] * s; px[o + 3] = 255 * edge * eat * (1 - clamp((t - .55) / .45, 0, 1) ** 1.6);
+    }
+    x.putImageData(im, 0, 0); film[v][f] = c; yield;
   }
-  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+function frameOf(b){ return film[b.v || 0][Math.min(FILM - 1, Math.floor((1 - b.t / b.life) * FILM))]; }
+function drawBits(){
+  const on = G.bits.filter(b => b.wait <= 0 || !b.wait), add = () => g.globalCompositeOperation = 'lighter', over = () => g.globalCompositeOperation = 'source-over';
+  add(); for (const b of on) if (b.kind === 'light') glow(b.x, b.y, b.r, '#ff8a3a', (b.t / b.life) ** 1.5 * .42); over();        // the blast lights up the landscape
+  for (const b of on) if (b.kind === 'trail' || b.kind === 'dust') { const k = b.t / b.life; if (b.kind === 'dust') glow(b.x, b.y, b.r * (2.1 - k), T.near[0], k * .55); else { glow(b.x, b.y, b.r * (2.6 - k * 1.4), '#17161a', k * .8); if (k > .6) { add(); glow(b.x, b.y, b.r * 1.4, '#ff7a24', (k - .6) * 2); over(); } } }
+  for (const b of on) if (b.kind === 'chunk') {                       // torn hull plates, still hot
+    const k = clamp(b.t / b.life * 3, 0, 1), hot = clamp(b.t / b.life * 1.5 - .5, 0, 1), r = b.r; g.globalAlpha = k; g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.beginPath(); g.moveTo(-r, -r * (.3 + hash(b.s, 1) * .5)); g.lineTo(r * .4, -r * .7); g.lineTo(r, r * (hash(b.s, 2) - .3)); g.lineTo(r * .1, r * .6); g.lineTo(-r * .8, r * .4); g.closePath(); g.fillStyle = '#1d2026'; g.fill(); g.strokeStyle = hot > .05 ? mix('#5a2a1c', '#ffb050', hot) : '#59606b'; g.lineWidth = 1; g.stroke(); g.restore();
+  }
+  for (const b of on) if (b.kind === 'boom') { const c = frameOf(b); if (!c) { glow(b.x, b.y, b.r, '#ff8a2a', b.t / b.life); continue; } g.globalAlpha = 1; g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.scale(b.flip, 1); g.drawImage(c, -b.r, -b.r, 2 * b.r, 2 * b.r); g.restore(); }
+  add();
+  for (const b of on) {
+    const k = clamp(b.t / b.life, 0, 1);
+    if (b.kind === 'boom') { if (k > .62) glow(b.x, b.y, b.r * 1.25, '#ff9a3c', (k - .62) * .9); }
+    else if (b.kind === 'flash') { glow(b.x, b.y, b.r * (1.5 - k * .5), '#ffc77a', k * .8); glow(b.x, b.y, b.r * .6, '#ffffff', k); }
+    else if (b.kind === 'streak') { g.globalAlpha = k * .9; g.drawImage(glowOf(b.c), b.x - b.r, b.y - 9 * k, b.r * 2, 18 * k); g.drawImage(glowOf('#ffffff'), b.x - b.r * .55, b.y - 3.5 * k, b.r * 1.1, 7 * k); }
+    else if (b.kind === 'fire') glow(b.x, b.y, b.r * (1.7 - k * .8), k > .5 ? '#ffd890' : '#ff8a2a', k);
+    else if (b.kind === 'spark') { g.globalAlpha = Math.min(1, k * 1.6); g.strokeStyle = k > .45 ? b.c : '#ff6a20'; g.lineWidth = b.w || 1.6; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .035, b.y - b.vy * .035); g.stroke(); }
+    else if (b.ring) { const R = b.ring * (1 - k ** 2.4) + 4; g.strokeStyle = b.c; g.globalAlpha = k * .2; g.lineWidth = 26 * k + 2; g.beginPath(); g.ellipse(b.x, b.y, R, R * .9, 0, 0, TAU); g.stroke(); g.globalAlpha = k * .75; g.lineWidth = 1 + 2 * k; g.stroke(); }
+  }
+  g.globalAlpha = 1; over();
 }
 function draw(){
   const t = G.time, open = G.state === 'menu'; g.setTransform(S, 0, 0, S, 0, 0); g.imageSmoothingQuality = 'high'; g.fillStyle = '#07070c'; g.fillRect(0, 0, VW, VH);
@@ -929,7 +988,7 @@ function draw(){
 }
 function stock(s, x, y, dir){
   if (s.lives <= 0) small('Down', x, y + 6, 17, SHIP[s.p].shot, dir > 0 ? 'left' : 'right');
-  else { for (let i = 0; i < s.lives; i++) art('ship' + s.p, x + dir * (18 + i * 38), y, 0, .42); for (let i = 0; i < s.bombs; i++) { g.save(); g.translate(x + dir * (12 + i * 24), y + 27); g.fillStyle = C.coral; g.fill(ICON.bomb); g.restore(); } }
+  else { for (let i = 0; i < s.lives; i++) art('ship' + s.p, x + dir * (20 + i * 42), y, 0, .38); for (let i = 0; i < s.bombs; i++) { g.save(); g.translate(x + dir * (12 + i * 24), y + 27); g.fillStyle = C.coral; g.fill(ICON.bomb); g.restore(); } }
 }
 function hud(){
   const i = G.two ? 1 : 0, m = Math.min(8, 1 + Math.floor(G.chain / 6)), b = G.foes.find(f => f.type === 'boss'), q = g.createLinearGradient(0, 0, 0, 84); q.addColorStop(0, 'rgba(5,5,10,.6)'); q.addColorStop(1, 'rgba(5,5,10,0)'); g.fillStyle = q; g.fillRect(0, 0, W, 84);
@@ -957,7 +1016,7 @@ function drawThumbs(){
 }
 function drawTitle(t){
   const b = calm ? 0 : Math.sin(t * 1.4) * 9, k = clamp(VW / 1300, .8, 1.5) * (VH > 900 ? 1.3 : 1); if (VW < 700) return;
-  const ship = (p, x, y) => { flame(x - 52 * k, y, (74 + Math.sin(t * 60 + p) * 9) * k, 13 * k); art('ship' + p, x, y, 0, 1.5 * k); }; ship(0, VW * .12, VH * .44 + b); ship(1, VW * .17, VH * .64 - b); art('skiff', VW * .9, VH * .34 - b, 0, 1.3 * k); art('gunship', VW * .86, VH * .56 + b, 0, 1.4 * k);
+  const ship = (p, x, y) => { for (const o of [-7.5, 7.5]) flame(x - 73 * k, y + o * k, (92 + Math.sin(t * 60 + p + o) * 10) * k, 10 * k, SHIP[p].shot); art('ship' + p, x, y, 0, 1.5 * k); }; ship(0, VW * .12, VH * .44 + b); ship(1, VW * .17, VH * .64 - b); art('skiff', VW * .9, VH * .34 - b, 0, 1.3 * k); art('gunship', VW * .86, VH * .56 + b, 0, 1.4 * k);
 }
 
 /* ---------- loop ---------- */
@@ -982,7 +1041,7 @@ $('mute').onclick = () => { sound = (sound + 1) % 3; store.set('skies-sound', so
 addEventListener('resize', resize);
 addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-setPlanet(1); $('msg').textContent = INTRO; help(); label(); resize(); requestAnimationFrame(frame);
+setPlanet(1); jobs.push(shootFilm()); $('msg').textContent = INTRO; help(); label(); resize(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>
