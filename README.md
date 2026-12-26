@@ -21,22 +21,41 @@ From planet 7 they come round again, stronger and with extra attacks.
 
 ## The fleet
 
-Eleven classes of enemy craft, two ground vehicles, missiles and mines, all wingless and each with its own behaviour: interceptors, swarm drones, gunships, coilgun snipers, foil spheres, tri-boom spinners, armoured rams, gun spires, relay dishes, ring ships, and container haulers, with tanks and missile trucks on the ground. Each planet has its own mix.
+Eleven classes of enemy craft, four ground machines, missiles and mines, all wingless and each with its own behaviour: interceptors, swarm drones, gunships, coilgun snipers, foil spheres, tri-boom spinners, armoured rams, gun spires, relay dishes, ring ships, and container haulers, with six-wheeled rovers, rolling hoops, floating pylons and a few tanks on the ground. Each planet has its own mix.
 
 ## Weather
 
-Each planet has its own forecast, which changes from wave to wave: haze, fog banks, overcast, rain, thunderstorms, dry lightning, high wind, dust storms, snow, blizzards and ash fall. Wind pushes the ships and storms shake them. In thick air your ship switches on a headlight and enemy craft show their lights. The sky lightning is harmless; only the bolts fired by the Monolith do damage.
+Each planet has its own forecast, which changes from wave to wave: haze, fog banks, overcast, rain, thunderstorms, dry lightning, high wind, dust storms, snow, blizzards and ash fall. Wind pushes the ships and storms shake them. In thick air your ship switches on a headlight and enemy craft show their lights. Every planet has its own electricity, with its own colors and way of branching: ragged trees, snowflake needles, curling tendrils, split spectrums, fans that rise from the ground, crawlers along the clouds, broken halos and ball lightning. This lightning is harmless; only the bolts fired by the Monolith do damage.
+
+## Weapons
+
+| Weapon | What it does |
+| --- | --- |
+| Main gun | Upgrades from level 1 to 8. From level 2 it also drops ground bombs |
+| Seekers | Homing rockets, more of them at each level |
+| Lance | A beam that goes through everything in its line and wipes out enemy shots |
+| Arc | Lightning that jumps from one target to the next, short range |
+| Bomb | Clears the screen |
+
+Seekers, lance and arc go up to level 4 and share an energy bar that refills by itself. Pick-ups fit and upgrade them.
+
+## Bottlenecks
+
+Twice on each planet the rock closes in from above and below. Scraping along a wall for more than half a second costs a shield or a life, and so does flying into a gate. A gate's lights turn red and blink when it is closing.
 
 ## Controls, one player
 
 | Action | Keyboard | PS4 DualShock 4 | Tablet joystick |
 | --- | --- | --- | --- |
-| Move | Arrows or WASD | Left stick or D-pad | Left thumb |
-| Fire | Space | ✕, □, R1 or R2 | Fire button |
-| Bomb | B | ○ or △ | Bomb button |
+| Move | Arrows or WASD (ZQSD on a French keyboard) | Left stick or D-pad | Left thumb |
+| Fire | Space | ✕, R1 or R2 | Fire button |
+| Bomb | B | ○ | Bomb button |
+| Seekers | R | □ | Button |
+| Lance | F | △ | Button |
+| Arc | G | L1 or L2 | Button |
 | Pause | P or Esc | OPTIONS | Pause button |
 
-On touch screens you can also choose "Drag the ship" in the menu. With a mouse, drag to fly and right click for a bomb.
+With "Drag the ship" on a touch screen, firing is automatic and the special weapons go off when the energy bar is full.
 
 ## Controls, two players
 
@@ -44,8 +63,8 @@ On touch screens you can also choose "Drag the ship" in the menu. With a mouse, 
 | --- | --- | --- |
 | Two controllers | First controller | Second controller |
 | One controller | Keyboard | Controller |
-| None | WASD, Space, E for bomb | Arrows, Enter, right Shift for bomb |
-| Tablet | Stick and bomb button on the left | Stick and bomb button on the right |
+| None | WASD, Space, E bomb, R seekers, F lance, G arc | Arrows, Enter, right Shift bomb, J seekers, K lance, L arc |
+| Tablet | Stick and buttons on the left | Stick and buttons on the right |
 
 To practise a guardian, start at its planet: add `#planet-4` to the address, then press Play.
 
