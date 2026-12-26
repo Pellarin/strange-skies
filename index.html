@@ -448,12 +448,49 @@ function arrive(){                                                          // h
   G.level++; G.wave = 0; setPlanet(G.level); prepare(planetIndex(G.level + 1)); say(T.name, 'Planet ' + G.level); G.drops = []; soot = []; embers = []; G.speed = 190; G.gap = 1.6;
   for (const s of G.ships) if (s.lives <= 0) Object.assign(s, newShip(s.p, 2), {lives:1});     // a fallen partner comes back
 }
-function bolt(x, y, a, v = 210, r = 6){ v *= pace(); G.bolts.push({x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, r}); }
+/* ---------- enemy rounds ----------
+   speed multiplies the pattern's own speed, r is the size. Every volley picks one kind for all its
+   shots, so rings and walls keep their shape and their gaps. Fast rounds are small, big ones are slow. */
+const ROUNDS = {
+  orb:{speed:1, r:5.5}, pellet:{speed:1.3, r:2.8}, tracer:{speed:1.85, r:2.4}, rail:{speed:1, r:2.6}, shard:{speed:1.12, r:4}, heavy:{speed:.66, r:11}, surge:{speed:.5, r:3.6}, weaver:{speed:.95, r:3.8}, cluster:{speed:.85, r:7.5}
+};
+const LOADS = {                                                    // repeated names come up more often
+  skiff:['pellet', 'pellet', 'orb', 'tracer'], swarm:['pellet'], gunship:['shard', 'pellet', 'orb', 'tracer'], needle:['rail'], sphere:['weaver', 'pellet'], spinner:['shard'], spire:['tracer', 'pellet'], relay:['weaver', 'orb'],
+  ring:['orb', 'surge', 'pellet'], hauler:['heavy'], turret:['heavy', 'cluster', 'tracer'], rover:['pellet', 'orb', 'surge'], hoop:['tracer', 'shard'], pylon:['weaver', 'surge'],
+  cannon:['shard', 'tracer', 'heavy'], spread:['pellet', 'orb', 'surge'], wall:['orb', 'pellet'], spray:['pellet'], mine:['weaver', 'cluster'], car:['tracer', 'pellet', 'surge'], core:['orb', 'pellet', 'surge', 'shard']
+};
+let gunner = 'skiff', volley = {t:-1, by:'', kind:'orb'};
+function bolt(x, y, a, v = 210){
+  if (volley.t !== G.time || volley.by !== gunner) { const l = LOADS[gunner] || ['orb']; volley = {t:G.time, by:gunner, kind:l[Math.floor(Math.random() * l.length)]}; }
+  const k = volley.kind, q = ROUNDS[k]; v *= pace() * q.speed; G.bolts.push({k, x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, r:q.r, t:0, side:G.bolts.length % 2 ? 1 : -1});
+}
+function ballistics(dt){                                           // what each kind does on its way
+  const born = [];
+  for (const b of G.bolts) {
+    b.t += dt;
+    if (b.k === 'surge') { const k = 1 + (b.t < 1.5 ? 1.35 : 0) * dt; b.vx *= k; b.vy *= k; }                                              // starts slow, ends fast
+    else if (b.k === 'weaver') { const v = Math.hypot(b.vx, b.vy) || 1, s = Math.cos(b.t * 7) * 74 * b.side * dt; b.x -= b.vy / v * s; b.y += b.vx / v * s; }
+    else if (b.k === 'cluster' && b.t > .95) { b.gone = true; const a = Math.atan2(b.vy, b.vx), v = Math.hypot(b.vx, b.vy) * 1.55; for (const d of [-.32, 0, .32]) born.push({k:'pellet', x:b.x, y:b.y, vx:Math.cos(a + d) * v, vy:Math.sin(a + d) * v, r:ROUNDS.pellet.r, t:0, side:1}); bit('flash', b.x, b.y, .12, {r:24}); }
+  }
+  if (born.length) G.bolts = G.bolts.filter(b => !b.gone).concat(born);
+}
+const LONG = {tracer:[21, 1.7], rail:[26, 1.9], pellet:[5.5, 2.6], surge:[9, 3]};      // half length, half width
+function drawRounds(){
+  g.globalCompositeOperation = 'lighter'; for (const b of G.bolts) glow(b.x, b.y, 9 + b.r * 2.5, b.k === 'heavy' || b.k === 'cluster' ? T.accent : T.main, .85); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  for (const b of G.bolts) {                                       // dark edge, coloured body, white core: readable on any sky
+    const l = LONG[b.k], hue = b.k === 'heavy' || b.k === 'cluster' ? T.accent : T.main; g.save(); g.translate(b.x, b.y);
+    if (l) { g.rotate(Math.atan2(b.vy, b.vx)); const n = b.k === 'surge' ? l[0] * (.6 + Math.min(1.5, b.t) * 1.1) : l[0]; for (const [e, c] of [[1.9, '#140a12'], [.7, hue], [-.7, '#ffffff']]) { g.fillStyle = c; g.beginPath(); g.ellipse(-n * .45, 0, n + e, Math.max(.7, l[1] + e), 0, 0, TAU); g.fill(); } }
+    else if (b.k === 'shard') { g.rotate(b.t * 11 + b.side); for (const [e, c] of [[9.5, '#140a12'], [7.6, hue], [3.8, '#ffffff']]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 3; i++) g.lineTo(Math.cos(i * TAU / 3) * e, Math.sin(i * TAU / 3) * e); g.closePath(); g.fill(); } }
+    else { const r = b.r; disc(0, 0, r + 2.4, '#140a12'); disc(0, 0, r + 1, hue); disc(0, 0, r * .62, '#ffffff'); if (b.k === 'heavy' || b.k === 'cluster') { g.rotate(b.t * 4); g.strokeStyle = '#140a12'; g.lineWidth = 1.6; g.beginPath(); for (let i = 0; i < (b.k === 'cluster' ? 3 : 2); i++) { const a = i * TAU / (b.k === 'cluster' ? 3 : 2); g.moveTo(Math.cos(a) * r * .3, Math.sin(a) * r * .3); g.lineTo(Math.cos(a) * (r + 1), Math.sin(a) * (r + 1)); } g.stroke(); } }
+    g.restore();
+  }
+}
 function target(f){ let best = null, d = 1e9; for (const s of alive()) { const q = Math.hypot(s.x - f.x, s.y - f.y); if (q < d) { d = q; best = s; } } return best || {x:0, y:H / 2}; }
 const aim = f => { const s = target(f); return Math.atan2(s.y - f.y, s.x - f.x); };
 const touches = (f, x, y, pad, k = 1) => Math.hypot(x - f.x, y - f.y) < f.r * k + pad || (f.parts || []).some(p => !p.soft && Math.hypot(x - p.x, y - p.y) < p.r * k + pad);
 
 function moveFoe(f, dt){
+  gunner = f.type;
   const p = pace(); f.t += dt; f.hit -= dt; f.cool -= dt;
   if (CLASS[f.type]) CLASS[f.type](f, dt, p);
   else if (f.type === 'skiff') {
@@ -547,7 +584,7 @@ function moveBoss(f, dt, p){
   if (!f.in && !f.def.chain) { f.x -= 150 * dt; if (f.x <= W - f.def.home) f.in = true; place(f, dt); return; }
   f.def.move(f, dt); place(f, dt); if (f.def.chain && f.t < W * .8 / 300) return;
   const now = f.parts.filter(q => !q.dead && q.stage === f.stage); f.open = clamp(f.open + (now.some(q => q.core) ? dt * .8 : -dt), 0, 1);
-  for (const q of now) if (!q.core || f.open > .9) if ((q.cool -= dt) < 0) GUNS[q.gun](f, q, p);
+  for (const q of now) if (!q.core || f.open > .9) if ((q.cool -= dt) < 0) { gunner = q.gun; GUNS[q.gun](f, q, p); }
   f.beams = f.beams.filter(b => (b.t += dt) < 1.75 && !b.q.dead); f.strikes = f.strikes.filter(b => (b.t += dt) < 1.45);
   for (const b of f.beams) if (b.t > 1) { if (!b.on) { b.on = true; sfx.beam(); } for (const s of alive()) { const dx = s.x - b.q.x, dy = s.y - b.q.y; if (dx * Math.cos(b.a) + dy * Math.sin(b.a) > 0 && Math.abs(dx * Math.sin(b.a) - dy * Math.cos(b.a)) < 17) hurtShip(s); } }
   for (const b of f.strikes) if (b.t > 1) { if (!b.on) { b.on = true; sfx.thunder(b.x); G.flash = Math.max(G.flash, .12); } for (const s of alive()) if (Math.abs(s.x - b.x) < 24) hurtShip(s); }
@@ -731,6 +768,7 @@ function update(dt){
     if (f.type === 'boss') { for (const b of G.shots) if (!b.gone && b.x < W + 10) { const q = f.parts.find(q => !q.dead && inPart(q, b.x, b.y, 4)); if (q) { b.gone = true; hitPart(f, q, b.lob ? 3 : b.d, b); } } continue; }
     for (const b of G.shots) if (!b.gone && !f.dead && b.x < W + 10 && touches(f, b.x, b.y, b.lob ? 12 : 5)) { b.gone = true; hitSpark(b, T.main); damage(f, b.lob ? 3 : b.d); }
   }
+  ballistics(dt);
   for (const b of G.bolts) {
     b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > groundY(b.x) || (G.pass && blocked(b.x, b.y))) b.gone = true;
     const s = up.find(s => s.lives > 0 && s.safe <= 0 && Math.hypot((b.x - s.x) * .8, b.y - s.y) < b.r + 4);
@@ -1388,10 +1426,9 @@ if (JETS[f.type]) { const k = f.type === 'ram' && f.t > 1.1 ? 2.2 : 1; g.globalC
   for (const s of G.ships) { lampPhase = s.p * .4; drawShip(s, t); }
   drawBits(); drawEmbers(); g.globalCompositeOperation = 'lighter';
   for (const b of G.shots) { const c = SHIP[b.p].shot; g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.globalAlpha = .9; if (b.lob) { g.drawImage(glowOf(C.sun), -12, -9, 24, 18); g.fillStyle = '#fff'; g.fillRect(-5, -2, 10, 4); } else { g.drawImage(glowOf(c), -38, -8, 58, 16); g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.fillRect(-15, -1.200, 27, 2.400); } g.restore(); }
-  for (const b of G.bolts) glow(b.x, b.y, b.r * 3.6, T.main, .95);
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   front(W, H, G.dist, t); lamps();
-  for (const b of G.bolts) { disc(b.x, b.y, b.r + 2.500, '#140a12'); disc(b.x, b.y, b.r + 1.200, T.main); disc(b.x, b.y, b.r - 1.500, '#ffffff'); }     // dark edge: readable on any sky
+  drawRounds();
   for (const x of G.texts) { g.globalAlpha = Math.min(1, x.t * 2); small(x.s, x.x, x.y, 17, '#ffffff'); } g.globalAlpha = 1;
   const v = G.warp ? Math.sin(Math.min(1, G.warp / 2) * Math.PI) ** 3 : 0; if (v > .01) { g.globalAlpha = v; g.fillStyle = T.sky[3]; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   if (G.flash > 0) { g.globalAlpha = Math.min(.8, G.flash * (calm ? .3 : 1)); g.fillStyle = C.cream; g.fillRect(-20, -20, W + 40, H + 40); g.globalAlpha = 1; }

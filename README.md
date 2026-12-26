@@ -41,6 +41,10 @@ Seekers, lance and arc go up to level 4 and share an energy bar that refills by 
 
 Every wreck leaves a cloud of black dust that slowly thins out, with sparkles that keep glittering after it has gone. Ships stir it up and wind carries it.
 
+## Enemy fire
+
+Nine kinds of rounds, matched to the machine that fires them: orbs, small quick pellets, very fast thin tracers, sniper rails, spinning shards, big slow heavies, surges that speed up, weavers that snake, and clusters that split into three pellets. Fast rounds are small, big ones are slow.
+
 ## Bottlenecks
 
 Twice on each planet the rock closes in from above and below. Scraping along a wall for more than half a second costs a shield or a life, and so does flying into a gate. A gate's lights turn red and blink when it is closing.
