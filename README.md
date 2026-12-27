@@ -25,13 +25,17 @@ Eleven classes of enemy craft, four ground machines, missiles and mines, all win
 
 ## Weather
 
-Each planet has its own forecast, which changes from wave to wave: haze, fog banks, overcast, rain, thunderstorms, dry lightning, high wind, dust storms, snow, blizzards and ash fall. Wind pushes the ships and storms shake them. In thick air your ship switches on a headlight and enemy craft show their lights. Every planet has its own electricity, with its own colors and way of branching: ragged trees, snowflake needles, curling tendrils, split spectrums, fans that rise from the ground, crawlers along the clouds, broken halos and ball lightning. This lightning is harmless; only the bolts fired by the Monolith do damage.
+Good and bad weather come at random: haze, fog banks, overcast, rain, thunderstorms, dry lightning, strong wind, rough air, dust storms, snow, blizzards and ash fall. Each planet has its own mix, and bad weather is more likely on later planets. A headwind pushes you back, a tailwind pushes you towards the enemy, and turbulence throws every craft up and down: ships, enemies and guardians, light ones further than heavy ones. Inside bottlenecks the air is calmer.
+
+The panel at the top shows the current weather and what comes next, with a countdown. Its right half flashes red before bad weather. The bar below it shows the live wind: to the left it is against you, to the right it comes from behind.
+
+In thick air your ship switches on a headlight and enemy craft show their lights. Every planet has its own electricity, with its own colors and way of branching: ragged trees, snowflake needles, curling tendrils, split spectrums, fans that rise from the ground, crawlers along the clouds, broken halos and ball lightning. This lightning is harmless; only the bolts fired by the Monolith do damage.
 
 ## Weapons
 
 | Weapon | What it does |
 | --- | --- |
-| Main gun | Upgrades from level 1 to 8. From level 2 it also drops ground bombs |
+| Main gun | Upgrades from level 1 to 4. From level 2 it also drops ground bombs |
 | Seekers | Homing rockets, more of them at each level |
 | Lance | A beam that goes through everything in its line and wipes out enemy shots |
 | Arc | Lightning that jumps from one target to the next, short range |
