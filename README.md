@@ -2,7 +2,7 @@
 
 A side-scrolling arcade shooter for the browser, for one or two players. You fly left to right in a very wide view, low over the ground of alien planets. Close, middle and far landscapes scroll at different speeds under the planet's sky.
 
-All graphics are generated in code, and all sounds and music are synthesised. The whole game is in `index.html`: no build step and no dependencies.
+All graphics are generated in code. Sounds and music come from real recordings (see [Sound](#sound)). The whole game is in `index.html`: no build step and no dependencies.
 
 ## Planets and guardians
 
@@ -44,6 +44,19 @@ Every wreck leaves a cloud of black dust that slowly thins out, with sparkles th
 ## Enemy fire
 
 Nine kinds of rounds, matched to the machine that fires them: orbs, small quick pellets, very fast thin tracers, sniper rails, spinning shards, big slow heavies, surges that speed up, weavers that snake, and clusters that split into three pellets. Fast rounds are small, big ones are slow.
+
+## Sound
+
+Every effect is mixed from real recordings: rifles and shotguns with their outdoor echo, fireworks, thunder, falling and scraping metal, hydraulics, machines, wind and rain. There are about 120 takes. The same take never plays twice in a row, and pitch, distance and position change each time. The music is played on recorded bass guitar, drums, iron, piano and bowed metal. The sounds are stored inside `index.html`.
+
+Sources:
+
+- [Free Firearm Sound Library](https://github.com/buddingmonkey/FreeFirearmsSFXLibrary), CC0
+- [OpenGameArt sound effects](https://opengameart.org) by rubberduck, qubodup, Blacklodge Games and others, CC0
+- Thunder, wind, rain and fire clips by [Freesound](https://freesound.org) users, only those marked CC0, taken from the [ESC-50](https://github.com/karolpiczak/ESC-50) collection
+- [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0
+- [Meta Open Sound](https://github.com/facebookincubator/Meta-open-sound) bass and piano, CC0
+- "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Edited and mixed for this game.
 
 ## Bottlenecks
 
