@@ -1,5 +1,7 @@
 # Strange skies
 
+By Rick and Dave Pellarin.
+
 A side-scrolling arcade shooter for the browser, for one or two players. You fly left to right in a very wide view, low over the ground of alien planets. Close, middle and far landscapes scroll at different speeds under the planet's sky.
 
 All graphics are generated in code. Sounds and music come from real recordings (see [Sound](#sound)). The whole game is in `index.html`: no build step and no dependencies.
